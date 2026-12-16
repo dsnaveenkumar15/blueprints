@@ -354,8 +354,17 @@
     <p class="use-foot">Costs are modelled at 1x, 10x and 100x load. Every page and option: docs/blueprints/OPTIONS.md.</p>
   </section>
 
+  <!-- 3 – Try it: sample inputs and what to expect -->
+  <section class="slide use-slide" data-slide="3">
+    <div class="slide-num">Try it</div>
+    <h1 class="slide-title">Try it with <span class="em">three scenarios and one design</span></h1>
+    <p class="slide-lead">Find a design is fixed rules, so the same answers give the same design every time. Results are from the live site on 2026-12-16.</p>
+    <div class="use-grid"><div class="use-card"><h3>Find a design: support assistant</h3><p>Interactive, 20,000 requests a day, risk medium, data internal, autonomy suggest, 3 kinds of request, needs a knowledge base.</p><p>Topology: router. Controls: retrieval, rate limit. Nearest: Documentation Q&amp;A with cited answers.</p></div><div class="use-card"><h3>Find a design: refund agent</h3><p>Near real time, 5,000 a day, risk high, data pii, act with approval, read + write + payment, quality-critical.</p><p>Topology: router. Controls: human gate, input filter, audit log. Nearest: Payment dispute handling with human decisions. The reasons list says autonomous topologies were removed because risk is high.</p></div><div class="use-card"><h3>Find a design: nightly report</h3><p>Batch, 200 a day, risk low, data internal, autonomy suggest, read only.</p><p>Topology: workflow, no mandatory controls. Nearest: Documentation Q&amp;A with cited answers.</p><p>The adaptation notes (small model) wrongly mentioned refunds here; they are labelled &quot;check it against the rules above&quot; for that reason.</p></div><div class="use-card"><h3>Design mine (costs money, 3 a day)</h3><p>Paste the pharmacy support example in test-data/design-mine-example.txt (794 characters).</p><p>Expect 8 to 12 minutes and a design that passes the 24-rule linter and the coverage check. This example was not run for this page.</p></div></div>
+    <p class="use-foot">Files are in docs/blueprints/test-data/ (README.md has the exact form values). Read the Why lines: each is a rule that fired.</p>
+  </section>
+
   <!-- 2 — The system in 3D -->
-  <section class="slide scene-slide" data-slide="3">
+  <section class="slide scene-slide" data-slide="4">
     <div class="slide-num">The system</div>
     <h1 class="slide-title">Two containers, one database, <span class="em">and two optional neighbours</span></h1>
     <p class="slide-lead"><strong>blueprints-web</strong> serves the library, the lint and Finder APIs, and runs the Architect agent on background threads. <strong>blueprints-batch</strong> runs the durable job worker: generation, publishing and reactions to tool and package changes. Trust's grades and Radar's package data are mounted read-only; without them Blueprints still works.</p>
@@ -368,14 +377,14 @@
       <li><b>Trust + Radar data</b> tool grades and package APIs, read-only</li>
       <li><b>Ollama</b> optional; writes Finder's short adaptation note</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-3" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-4" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view. It needs an internet connection for the 3D library.</div>
       <div class="canvas-hint">Coloured dot = request or data · white dot = the reply coming back · drag to rotate</div>
     </div>
   </section>
 
   <!-- 4 – Flowchart: pick a case to light its path -->
-  <section class="slide diag-slide" data-slide="4">
+  <section class="slide diag-slide" data-slide="5">
     <div class="slide-num">How a design flows</div>
     <h1 class="slide-title">From a plain-words description to <span class="em">a checked, priced design</span></h1>
     <p class="slide-lead">The Architect is a LangGraph state graph. Models read, draft and review; plain code decides the topology, prices the design and judges whether it passes. Check and fix loop until the linter is clean. Pick a case to light its path.</p>
@@ -389,7 +398,7 @@
   </section>
 
   <!-- 5 – The tools: what each does and why -->
-  <section class="slide stack-slide" data-slide="5">
+  <section class="slide stack-slide" data-slide="6">
     <div class="slide-num">The tools</div>
     <h1 class="slide-title">Which tool does what, <span class="em">and why that one</span></h1>
     <p class="slide-lead">Every tool in the stack, what it does here and why it was chosen over the alternative.</p>
@@ -409,7 +418,7 @@
   </section>
 
   <!-- 3 — Models draft, code decides -->
-  <section class="slide" data-slide="6">
+  <section class="slide" data-slide="7">
     <div class="slide-num">The rule behind every design choice</div>
     <h1 class="slide-title">Models draft, <span class="em">code decides</span></h1>
     <p class="slide-lead">A model may turn a description into a requirements profile, draft a design, write the decision record, fix what the checks found and review the result. The topology, the mandatory controls, every lint verdict, every cost and latency number and the decision to publish are plain code, so a fluent draft cannot talk its way past them.</p>
@@ -440,7 +449,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 4 — Decision rules in 3D -->
-  <section class="slide scene-slide" data-slide="7">
+  <section class="slide scene-slide" data-slide="8">
     <div class="slide-num">The decision engine</div>
     <h1 class="slide-title">Same 19 rules, <span class="em">five real profiles</span></h1>
     <p class="slide-lead">One row per real requirements profile: the four published blueprints and the Architect's online-shop design. A column is a topology. Code rules some topologies out (outline only), keeps the allowed ones (low tiles) and picks one (the violet pillar, named by the rule that chose it).</p>
@@ -451,7 +460,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
       <li><b>Several request kinds</b> are split by a router</li>
       <li><b>Mandatory controls</b> come from the same profile: PII adds an input filter and an audit log</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-7" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-8" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view.</div>
       <div class="legend3d"><span style="--c:#4fd1c5">profile</span><span style="--c:#e2ae4a">topology</span><span style="--c:#8b8bff">chosen</span><span style="--c:#5a6080">allowed</span><span style="--c:#4a4f63">ruled out (outline)</span></div>
       <div class="canvas-hint">Hover a profile for the facts the rules read · drag to rotate · from blueprints/decision.py</div>
@@ -459,7 +468,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 5 — The linter -->
-  <section class="slide" data-slide="8">
+  <section class="slide" data-slide="9">
     <div class="slide-num">One linter, everywhere</div>
     <h1 class="slide-title">24 rules a design must pass, <span class="em">wherever it comes from</span></h1>
     <p class="slide-lead">The same <code class="k">lint()</code> function checks hand-written seeds, nightly drafts, the Architect's designs, custom blueprints and anything posted to <code class="k">/api/lint-blueprint</code>. Errors block approval and publishing; warnings are shown.</p>
@@ -488,7 +497,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 6 — Cost model, worked -->
-  <section class="slide" data-slide="9">
+  <section class="slide" data-slide="10">
     <div class="slide-num">Worked example: the cost model</div>
     <h1 class="slide-title">$202.50 a month, <span class="em">every cent from a table</span></h1>
     <p class="slide-lead">The online-shop design from the Architect, priced by <code class="k">estimate()</code> from tokens per step and a dated, sourced price table (as of 1 Oct 2026). Recomputed from the code for this deck; it matches the design's own numbers.</p>
@@ -518,7 +527,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 7 — The library -->
-  <section class="slide" data-slide="10">
+  <section class="slide" data-slide="11">
     <div class="slide-num">The published library</div>
     <h1 class="slide-title">Four blueprints, <span class="em">checked again on every publish</span></h1>
     <p class="slide-lead">The four published blueprints are hand-written seeds. Nightly drafts go through the same linter and wait for the owner's approval; none has been published yet. Each publish re-lints every entry against today's grades, packages and prices. The warnings are in-house tools with no reference Trust could grade.</p>
@@ -537,7 +546,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 8 — Architect graph in 3D -->
-  <section class="slide scene-slide" data-slide="11">
+  <section class="slide scene-slide" data-slide="12">
     <div class="slide-num">The Architect agent</div>
     <h1 class="slide-title">Nine nodes, <span class="em">four of them a model</span></h1>
     <p class="slide-lead">A LangGraph state graph. Decide, ground, capacity, check and finish are code; draft, record, fix and review use a model. Check and fix loop until the linter and the consistency rules are clean (up to 4 rounds); one review, which also attacks the design, can send it back (up to 3 rounds).</p>
@@ -550,7 +559,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
       <li><b>check</b> 24 lint + 7 consistency rules</li>
       <li><b>review</b> 8 scored areas + red team</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-11" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-12" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view.</div>
       <div class="legend3d"><span style="--c:#8b8bff">model</span><span style="--c:#3dd39b">code</span></div>
       <div class="canvas-hint">White dot = back to check · dashed = early exits to finish (no design, a failed model step, rounds used up)</div>
@@ -558,7 +567,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 9 — From words to a profile -->
-  <section class="slide" data-slide="12">
+  <section class="slide" data-slide="13">
     <div class="slide-num">Worked example: a launch-gate case</div>
     <h1 class="slide-title">One sentence in, <span class="em">a profile and a topology out</span></h1>
     <p class="slide-lead">Case 1 of the launch gate, run on the real models. The visitor's words go to a model once; everything after that on this slide is code.</p>
@@ -588,7 +597,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 10 — Draft, check, fix -->
-  <section class="slide" data-slide="13">
+  <section class="slide" data-slide="14">
     <div class="slide-num">The check-and-fix loop</div>
     <h1 class="slide-title">The draft must agree <span class="em">with itself</span></h1>
     <p class="slide-lead">The shop design ends with 5 components and 7 guardrails. After each draft or fix, code runs the linter and 7 consistency rules over the design and its decision record. Each problem goes back to the model with its path; the model returns only the parts it changed.</p>
@@ -614,7 +623,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 11 — Review and red team -->
-  <section class="slide" data-slide="14">
+  <section class="slide" data-slide="15">
     <div class="slide-num">One paid review, which also attacks</div>
     <h1 class="slide-title">Eight scores, <span class="em">six attacks</span></h1>
     <p class="slide-lead">The strong model sees the design, the record, the capacity numbers and the labelled assumptions, never the visitor's text. Code decides the verdict: every area at least 4 of 5, no blocking finding, and no critical attack the design does not already control.</p>
@@ -648,7 +657,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 12 — What the visitor gets -->
-  <section class="slide" data-slide="15">
+  <section class="slide" data-slide="16">
     <div class="slide-num">The delivered design</div>
     <h1 class="slide-title">A design you can operate, <span class="em">not just a diagram</span></h1>
     <p class="slide-lead">The Architect's result for the shop, at a private link kept for 7 days, with Markdown and JSON downloads.</p>
@@ -664,7 +673,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 13 — Launch gate -->
-  <section class="slide" data-slide="16">
+  <section class="slide" data-slide="17">
     <div class="slide-num">Proof before switching it on</div>
     <h1 class="slide-title">Eight real briefs, <span class="em">eight passing designs</span></h1>
     <p class="slide-lead"><code class="k">python -m evals.architect_eval</code>: 8 fixed cases across risk levels, end to end on the real models, two at a time like production. Run by hand because it spends real money; never part of the test suite.</p>
@@ -689,7 +698,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 14 — Cost and safety -->
-  <section class="slide" data-slide="17">
+  <section class="slide" data-slide="18">
     <div class="slide-num">Cost and safety controls</div>
     <h1 class="slide-title">Every design has <span class="em">a hard ceiling</span></h1>
     <p class="slide-lead">One lock checks the switch, stop-all, the weekly brake, the daily budget, the visitor's daily count and the queue before a design starts. Inside the run, the shared gateway checks the budget before every model call.</p>
@@ -718,11 +727,11 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 15 — Trust boundaries in 3D -->
-  <section class="slide" data-slide="18">
+  <section class="slide" data-slide="19">
     <div class="slide-num">Trust boundaries</div>
     <h1 class="slide-title">Three zones, <span class="em">and what may cross</span></h1>
     <div class="split">
-      <div class="canvas-wrap" id="canvas-18">
+      <div class="canvas-wrap" id="canvas-19">
         <div class="canvas-wait">Loading the 3D view.</div>
         <div class="canvas-hint">Amber: /custom calls the Claude API from the browser with the visitor's key, around the server</div>
       </div>
@@ -736,7 +745,7 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 16 — Decisions -->
-  <section class="slide" data-slide="19">
+  <section class="slide" data-slide="20">
     <div class="slide-num">Decisions and trade-offs</div>
     <h1 class="slide-title">What was chosen, <span class="em">and what it costs</span></h1>
     <div class="metric-table" style="--cols: 1.15fr 0.9fr 1.6fr 1.3fr">
@@ -752,7 +761,7 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 17 — Failure, tests, ops -->
-  <section class="slide" data-slide="20">
+  <section class="slide" data-slide="21">
     <div class="slide-num">Failure, testing and operations</div>
     <h1 class="slide-title">Built to fail <span class="em">in a known way</span></h1>
     <div class="card-grid">
@@ -780,7 +789,7 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 18 — Summary -->
-  <section class="slide" data-slide="21">
+  <section class="slide" data-slide="22">
     <div class="slide-num">Summary</div>
     <h1 class="slide-title">Draft freely, <span class="em">decide in code</span></h1>
     <div class="split">
@@ -806,7 +815,7 @@ if spent_today &gt;= cfg.daily_usd:
   <div class="nav-left"><button class="btn" id="prev-btn">← Prev</button></div>
   <div class="nav-center">
     <div class="step-dots" id="dots" role="group" aria-label="Slides"></div>
-    <div class="step-label">Slide <b id="step-num">1</b> of <b>21</b></div>
+    <div class="step-label">Slide <b id="step-num">1</b> of <b>22</b></div>
   </div>
   <div class="nav-right"><button class="btn primary" id="next-btn">Next →</button></div>
 </footer>
@@ -1250,10 +1259,10 @@ function boundaryScene(container) {
 
 const SCENES = {
   1: canvasScene,
-  3: boxScene([-2, 15, 13], [-2, 0, 2], sys, sysLinks, 34),
-  7: matrixScene,
-  11: boxScene([-2, 9, 12], [-2, 1, 1], agent, agentLinks, 30),
-  18: boundaryScene,
+  4: boxScene([-2, 15, 13], [-2, 0, 2], sys, sysLinks, 34),
+  8: matrixScene,
+  12: boxScene([-2, 9, 12], [-2, 1, 1], agent, agentLinks, 30),
+  19: boundaryScene,
 };
 
 function start(s) {
