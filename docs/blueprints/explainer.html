@@ -252,6 +252,56 @@
     .card::before, .card::after { display: none; }
   }
 </style>
+<style>
+:root { --diag-mono: 'IBM Plex Mono', monospace; --diag-sans: 'Manrope', system-ui, sans-serif; }
+/* Added: flowchart slide, tools strip and tech-stack slide (same look as the Web3 deck's flowchart) */
+.diag-slide.active { display: flex; flex-direction: column; zoom: 1 !important; }
+.diag-slide .slide-lead { max-width: none; margin-bottom: 0.5rem; }
+.diag-slide .slide-title { margin-bottom: 0.3rem; }
+.diag-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--border);
+  padding: 0.6rem; background: var(--panel); overflow-x: auto; overflow-y: hidden; }
+.diag-wrap .pick { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 0.3rem; }
+.diag-wrap .pick button { padding: 0.25rem 0.65rem; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text-dim);
+  font: 600 0.6rem var(--diag-mono, 'IBM Plex Mono', monospace); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.diag-wrap .pick button:hover { color: var(--text); border-color: var(--accent); }
+.diag-wrap .pick button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; }
+.diag-wrap .pick button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.diag-wrap svg { width: 100%; min-width: 900px; height: 100%; flex: 1 1 0; min-height: 0; }
+.diag-wrap text { font: 600 14px var(--diag-sans, inherit); fill: var(--text); text-anchor: middle; }
+.diag-wrap text.s { font: 500 11px var(--diag-mono, 'IBM Plex Mono', monospace); fill: var(--text-dimmer); }
+.diag-wrap text.l { text-anchor: start; }
+.diag-wrap .band text { font: 600 12px var(--diag-mono, 'IBM Plex Mono', monospace); letter-spacing: 0.06em; fill: var(--accent); text-anchor: start; text-transform: uppercase; }
+.diag-wrap .band line { stroke: var(--border); }
+.diag-wrap .ln { fill: none; stroke: #8e97aa; stroke-width: 2; }
+.diag-wrap .ln.ok { stroke: var(--ok, #43d69a); }
+.diag-wrap .ln.bad { stroke: var(--red-soft, #ff8a8a); }
+.diag-wrap .ln.yel { stroke: var(--amber-soft, #e9bd5b); }
+.diag-wrap .ln.dash { stroke-dasharray: 6 5; }
+.diag-wrap .st rect { fill: var(--panel-2); stroke: var(--border); stroke-width: 2; }
+.diag-wrap .st.m rect { stroke: var(--amber-soft, #e9bd5b); }
+.diag-wrap .st.ok rect { fill: rgba(67,214,154,0.12); stroke: var(--ok, #43d69a); }
+.diag-wrap .st.ok text:not(.s) { fill: var(--ok, #43d69a); }
+.diag-wrap .st.bad rect { fill: rgba(255,138,138,0.12); stroke: var(--red-soft, #ff8a8a); }
+.diag-wrap .st.bad text:not(.s) { fill: var(--red-soft, #ff8a8a); }
+.diag-wrap .st.yel rect { fill: rgba(233,189,91,0.12); stroke: var(--amber-soft, #e9bd5b); }
+.diag-wrap .st.yel text:not(.s) { fill: var(--amber-soft, #e9bd5b); }
+.diag-wrap .el text { font: 500 12px var(--diag-mono, 'IBM Plex Mono', monospace); fill: var(--text-dim); text-transform: none; }
+.diag-wrap [data-path] { transition: opacity 0.25s; }
+.diag-wrap.picking [data-path] { opacity: 0.16; }
+.diag-wrap.picking [data-path].on { opacity: 1; }
+.diag-note { min-height: 2.8em; margin-top: 0.3rem; padding: 0.45rem 0.75rem; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--panel-2); font: 500 0.72rem var(--diag-mono, 'IBM Plex Mono', monospace); color: var(--text-dim); line-height: 1.5; }
+.diag-hint, .diag-code { align-self: center; margin-top: 0.35rem; font: 500 0.66rem var(--diag-mono, 'IBM Plex Mono', monospace); color: var(--text-dimmer); text-align: center; }
+.tool-strip { margin-top: 0.6rem; max-width: 46rem; }
+.tool-strip .ts-h { font: 600 0.66rem var(--diag-mono, 'IBM Plex Mono', monospace); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.35rem; }
+.tool-strip ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.28rem 1rem; }
+.tool-strip li { display: flex; gap: 0.45rem; align-items: baseline; font-size: 0.74rem; line-height: 1.35; color: var(--text-dim); text-align: left; min-width: 0; }
+.tool-strip li b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.tool-strip li span::before { content: "\2013\00a0"; color: var(--text-dimmer); }
+.stack-slide .metric-row .s { font-size: 0.8rem; line-height: 1.4; }
+.stack-slide .metric-row .m { font-size: 0.84rem; }
+@media (max-width: 760px) { .tool-strip ul { grid-template-columns: 1fr; } }
+</style>
 </head>
 <body>
 
@@ -278,6 +328,7 @@
         <div><b>8 of 8</b><span>launch-gate designs passed</span></div>
         <div><b>$0.024</b><span>mean cost per design at the gate</span></div>
       </div>
+      <div class="tool-strip"><div class="ts-h">Tools, and what each is for</div><ul><li><b>FastAPI + Jinja2</b><span>the library, lint and Finder APIs, Architect runs</span></li><li><b>LangGraph</b><span>the Architect state graph with its fix loop</span></li><li><b>Pydantic</b><span>the Blueprint schema every design must fit</span></li><li><b>OpenRouter</b><span>the models that draft and review, capped</span></li><li><b>Lint + decision rules</b><span>plain code that judges every design</span></li><li><b>SQLite (WAL)</b><span>drafts, approvals, runs, job queue</span></li><li><b>Docker Compose + Traefik</b><span>web and batch containers, HTTPS</span></li></ul></div>
       <div class="live">Live at <a href="https://blueprints.naveenlabs.tech/">blueprints.naveenlabs.tech</a> · use the arrow keys or the buttons below</div>
     </div>
     <div class="canvas-wrap" id="canvas-1">
@@ -307,8 +358,42 @@
     </div>
   </section>
 
+  <!-- 3 – Flowchart: pick a case to light its path -->
+  <section class="slide diag-slide" data-slide="3">
+    <div class="slide-num">How a design flows</div>
+    <h1 class="slide-title">From a plain-words description to <span class="em">a checked, priced design</span></h1>
+    <p class="slide-lead">The Architect is a LangGraph state graph. Models read, draft and review; plain code decides the topology, prices the design and judges whether it passes. Check and fix loop until the linter is clean. Pick a case to light its path.</p>
+    <div class="diag-wrap picking" id="bp-diag">
+      <div class="pick" role="group" aria-label="Pick a case"></div>
+      <svg viewBox="0 0 1738 390" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Flowchart of the Architect agent: description, clarify, must-haves, decide, ground, draft, capacity, record, check, review and finish, with the fix loop under check and the early exits."><defs><marker id="bpja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8e97aa"/></marker><marker id="bpjg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#43d69a"/></marker><marker id="bpjr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff8a8a"/></marker><marker id="bpjy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e9bd5b"/></marker></defs><g class="band"><text x="44" y="22">The Architect agent</text><line x1="44" y1="32" x2="1694" y2="32"/></g><path data-path="first fix gap back stop used" class="ln" d="M144,190 H168" marker-end="url(#bpja)"/><path data-path="first fix gap back stop used" class="ln" d="M288,190 H312" marker-end="url(#bpja)"/><path data-path="first fix gap back stop used" class="ln" d="M432,190 H456" marker-end="url(#bpja)"/><path data-path="first fix gap back stop used" class="ln" d="M576,190 H600" marker-end="url(#bpja)"/><path data-path="first fix gap back stop used" class="ln" d="M720,190 H744" marker-end="url(#bpja)"/><path data-path="first fix gap back used" class="ln" d="M864,190 H888" marker-end="url(#bpja)"/><path data-path="first fix gap back used" class="ln" d="M1008,190 H1032" marker-end="url(#bpja)"/><path data-path="first fix gap back used" class="ln" d="M1152,190 H1176" marker-end="url(#bpja)"/><path data-path="first fix gap back" class="ln" d="M1296,190 H1320" marker-end="url(#bpja)"/><path data-path="first fix gap back" class="ln" d="M1440,190 H1464" marker-end="url(#bpja)"/><path data-path="first fix gap back used" class="ln" d="M1584,190 H1608" marker-end="url(#bpja)"/><path data-path="used" class="ln yel dash" d="M1243,162 V112 H1519 V160" marker-end="url(#bpjy)"/><g class="el" data-path="used"><text x="1381" y="105">rounds used up</text></g><path data-path="stop" class="ln yel dash" d="M811,162 V70 H1511 V160" marker-end="url(#bpjy)"/><g class="el" data-path="stop"><text x="1161" y="63">early exit</text></g><path data-path="stop" class="ln bad" d="M805,218 V300" marker-end="url(#bpjr)"/><path data-path="fix gap back used" class="ln yel" d="M1237,218 V300" marker-end="url(#bpjy)" marker-start="url(#bpjy)"/><path data-path="back" class="ln yel dash" d="M1381,218 V330 H1298" marker-end="url(#bpjy)"/><g class="el" data-path="back"><text class="l" x="1389" y="322">not clean, up to 3 rounds</text></g><g class="st" data-path="first fix gap back stop used"><rect x="44" y="162" width="100" height="56" rx="28"/><text x="94" y="186">description</text><text class="s" x="94" y="203">plain words</text></g><g class="st m" data-path="first fix gap back stop used"><rect x="170" y="162" width="118" height="56" rx="10"/><text x="229" y="186">clarify</text><text class="s" x="229" y="203">reads profile</text></g><g class="st m" data-path="first fix gap back stop used"><rect x="314" y="162" width="118" height="56" rx="10"/><text x="373" y="186">must-haves</text><text class="s" x="373" y="203">up to 12, listed</text></g><g class="st" data-path="first fix gap back stop used"><rect x="458" y="162" width="118" height="56" rx="10"/><text x="517" y="186">decide</text><text class="s" x="517" y="203">19 rules</text></g><g class="st" data-path="first fix gap back stop used"><rect x="602" y="162" width="118" height="56" rx="10"/><text x="661" y="186">ground</text><text class="s" x="661" y="203">near blueprints</text></g><g class="st m" data-path="first fix gap back stop used"><rect x="746" y="162" width="118" height="56" rx="10"/><text x="805" y="186">draft</text><text class="s" x="805" y="203">one design</text></g><g class="st" data-path="first fix gap back used"><rect x="890" y="162" width="118" height="56" rx="10"/><text x="949" y="186">capacity</text><text class="s" x="949" y="203">cost 1x/10x/100x</text></g><g class="st m" data-path="first fix gap back used"><rect x="1034" y="162" width="118" height="56" rx="10"/><text x="1093" y="186">record</text><text class="s" x="1093" y="203">log, runbook</text></g><g class="st" data-path="first fix gap back used"><rect x="1178" y="162" width="118" height="56" rx="10"/><text x="1237" y="186">check</text><text class="s" x="1237" y="203">lint + coverage</text></g><g class="st m" data-path="first fix gap back"><rect x="1322" y="162" width="118" height="56" rx="10"/><text x="1381" y="186">review</text><text class="s" x="1381" y="203">scores, red team</text></g><g class="st" data-path="first fix gap back stop used"><rect x="1466" y="162" width="118" height="56" rx="10"/><text x="1525" y="186">finish</text><text class="s" x="1525" y="203">verdict, price</text></g><g class="st" data-path="first fix gap back used"><rect x="1610" y="162" width="84" height="56" rx="28"/><text x="1652" y="195">design</text></g><g class="st bad" data-path="stop"><rect x="746" y="302" width="118" height="56" rx="10"/><text x="805" y="326">no design</text><text class="s" x="805" y="343">step failed</text></g><g class="st yel" data-path="fix gap back used"><rect x="1178" y="302" width="118" height="56" rx="10"/><text x="1237" y="326">fix</text><text class="s" x="1237" y="343">repairs, max 4</text></g></svg>
+      <div class="diag-note" aria-live="polite"></div>
+    </div>
+    <div class="diag-hint">Grey = plain code · amber outline = a model works here · dashed = loops and early exits · amber and red boxes = the fix loop and where it can stop</div>
+    <div class="diag-code">Code: blueprints/architect/graph.py (rounds: fix 4, review 3, coverage 2) · blueprints/architect/coverage.py</div>
+  </section>
+
+  <!-- 4 – The tools: what each does and why -->
+  <section class="slide stack-slide" data-slide="4">
+    <div class="slide-num">The tools</div>
+    <h1 class="slide-title">Which tool does what, <span class="em">and why that one</span></h1>
+    <p class="slide-lead">Every tool in the stack, what it does here and why it was chosen over the alternative.</p>
+    <div class="metric-table" style="--cols: 0.95fr 1.5fr 2fr">
+      <div class="metric-row head"><span>Tool</span><span>What it does here</span><span>Why this one</span></div>
+      <div class="metric-row"><span class="m">FastAPI + Jinja2</span><span class="s">blueprints-web: the library, the lint and Finder APIs, and Architect runs on background threads.</span><span class="s">Typed request models; server-rendered pages need no front-end build.</span></div>
+      <div class="metric-row"><span class="m">Pydantic</span><span class="s">The Blueprint model: every design, seed or generated, must validate against it.</span><span class="s">A draft that does not fit the schema is rejected before any rule runs.</span></div>
+      <div class="metric-row"><span class="m">LangGraph</span><span class="s">The Architect: must-haves, decide, ground, draft, capacity, record, check, fix, review, finish.</span><span class="s">The check-fix loop and the review loop are conditional edges with round limits, not hidden retries.</span></div>
+      <div class="metric-row"><span class="m">Lint, decision and cost rules</span><span class="s">24 lint rules, 19 decision rules and a price table, all code, judge each design and its monthly cost.</span><span class="s">Same inputs, same verdict, and a model cannot talk a design past them.</span></div>
+      <div class="metric-row"><span class="m">OpenRouter</span><span class="s">The models that clarify, draft, record, fix and review, plus nightly library drafts under a daily cap.</span><span class="s">Hosted models with a per-run budget, a daily cap and a weekly brake.</span></div>
+      <div class="metric-row"><span class="m">SQLite (WAL)</span><span class="s">Drafts, approvals, Architect runs and settings; the batch worker leases jobs from it.</span><span class="s">One server and low write volume; one file to back up.</span></div>
+      <div class="metric-row"><span class="m">Published library</span><span class="s">Immutable releases with a SHA-256 manifest.</span><span class="s">Rollback is a pointer change; a tampered file is never served.</span></div>
+      <div class="metric-row"><span class="m">Trust + Radar data (read-only)</span><span class="s">Trust&#x27;s tool grades and Radar&#x27;s package APIs are mounted into Blueprints.</span><span class="s">Designs can be re-checked as tools change; without them Blueprints still works.</span></div>
+      <div class="metric-row"><span class="m">Ollama (optional)</span><span class="s">Writes the Finder&#x27;s short adaptation note.</span><span class="s">Optional and local: the Finder works without it.</span></div>
+      <div class="metric-row"><span class="m">Docker Compose + Traefik</span><span class="s">blueprints-web (read-only image) and blueprints-batch, behind HTTPS.</span><span class="s">Generation and publishing never block a page.</span></div>
+    </div>
+  </section>
+
   <!-- 3 — Models draft, code decides -->
-  <section class="slide" data-slide="3">
+  <section class="slide" data-slide="5">
     <div class="slide-num">The rule behind every design choice</div>
     <h1 class="slide-title">Models draft, <span class="em">code decides</span></h1>
     <p class="slide-lead">A model may turn a description into a requirements profile, draft a design, write the decision record, fix what the checks found and review the result. The topology, the mandatory controls, every lint verdict, every cost and latency number and the decision to publish are plain code, so a fluent draft cannot talk its way past them.</p>
@@ -339,7 +424,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 4 — Decision rules in 3D -->
-  <section class="slide scene-slide" data-slide="4">
+  <section class="slide scene-slide" data-slide="6">
     <div class="slide-num">The decision engine</div>
     <h1 class="slide-title">Same 19 rules, <span class="em">five real profiles</span></h1>
     <p class="slide-lead">One row per real requirements profile: the four published blueprints and the Architect's online-shop design. A column is a topology. Code rules some topologies out (outline only), keeps the allowed ones (low tiles) and picks one (the violet pillar, named by the rule that chose it).</p>
@@ -350,7 +435,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
       <li><b>Several request kinds</b> are split by a router</li>
       <li><b>Mandatory controls</b> come from the same profile: PII adds an input filter and an audit log</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-4" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-6" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view.</div>
       <div class="legend3d"><span style="--c:#4fd1c5">profile</span><span style="--c:#e2ae4a">topology</span><span style="--c:#8b8bff">chosen</span><span style="--c:#5a6080">allowed</span><span style="--c:#4a4f63">ruled out (outline)</span></div>
       <div class="canvas-hint">Hover a profile for the facts the rules read · drag to rotate · from blueprints/decision.py</div>
@@ -358,7 +443,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 5 — The linter -->
-  <section class="slide" data-slide="5">
+  <section class="slide" data-slide="7">
     <div class="slide-num">One linter, everywhere</div>
     <h1 class="slide-title">24 rules a design must pass, <span class="em">wherever it comes from</span></h1>
     <p class="slide-lead">The same <code class="k">lint()</code> function checks hand-written seeds, nightly drafts, the Architect's designs, custom blueprints and anything posted to <code class="k">/api/lint-blueprint</code>. Errors block approval and publishing; warnings are shown.</p>
@@ -387,7 +472,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 6 — Cost model, worked -->
-  <section class="slide" data-slide="6">
+  <section class="slide" data-slide="8">
     <div class="slide-num">Worked example: the cost model</div>
     <h1 class="slide-title">$202.50 a month, <span class="em">every cent from a table</span></h1>
     <p class="slide-lead">The online-shop design from the Architect, priced by <code class="k">estimate()</code> from tokens per step and a dated, sourced price table (as of 1 Oct 2026). Recomputed from the code for this deck; it matches the design's own numbers.</p>
@@ -417,7 +502,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 7 — The library -->
-  <section class="slide" data-slide="7">
+  <section class="slide" data-slide="9">
     <div class="slide-num">The published library</div>
     <h1 class="slide-title">Four blueprints, <span class="em">checked again on every publish</span></h1>
     <p class="slide-lead">The four published blueprints are hand-written seeds. Nightly drafts go through the same linter and wait for the owner's approval; none has been published yet. Each publish re-lints every entry against today's grades, packages and prices. The warnings are in-house tools with no reference Trust could grade.</p>
@@ -436,7 +521,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 8 — Architect graph in 3D -->
-  <section class="slide scene-slide" data-slide="8">
+  <section class="slide scene-slide" data-slide="10">
     <div class="slide-num">The Architect agent</div>
     <h1 class="slide-title">Nine nodes, <span class="em">four of them a model</span></h1>
     <p class="slide-lead">A LangGraph state graph. Decide, ground, capacity, check and finish are code; draft, record, fix and review use a model. Check and fix loop until the linter and the consistency rules are clean (up to 4 rounds); one review, which also attacks the design, can send it back (up to 3 rounds).</p>
@@ -449,7 +534,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
       <li><b>check</b> 24 lint + 7 consistency rules</li>
       <li><b>review</b> 8 scored areas + red team</li>
     </ul>
-    <div class="canvas-wrap" id="canvas-8" style="flex:1;">
+    <div class="canvas-wrap" id="canvas-10" style="flex:1;">
       <div class="canvas-wait">Loading the 3D view.</div>
       <div class="legend3d"><span style="--c:#8b8bff">model</span><span style="--c:#3dd39b">code</span></div>
       <div class="canvas-hint">White dot = back to check · dashed = early exits to finish (no design, a failed model step, rounds used up)</div>
@@ -457,7 +542,7 @@ monthly = per_request * volume * <span class="out">30</span></div>
   </section>
 
   <!-- 9 — From words to a profile -->
-  <section class="slide" data-slide="9">
+  <section class="slide" data-slide="11">
     <div class="slide-num">Worked example: a launch-gate case</div>
     <h1 class="slide-title">One sentence in, <span class="em">a profile and a topology out</span></h1>
     <p class="slide-lead">Case 1 of the launch gate, run on the real models. The visitor's words go to a model once; everything after that on this slide is code.</p>
@@ -487,7 +572,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 10 — Draft, check, fix -->
-  <section class="slide" data-slide="10">
+  <section class="slide" data-slide="12">
     <div class="slide-num">The check-and-fix loop</div>
     <h1 class="slide-title">The draft must agree <span class="em">with itself</span></h1>
     <p class="slide-lead">The shop design ends with 5 components and 7 guardrails. After each draft or fix, code runs the linter and 7 consistency rules over the design and its decision record. Each problem goes back to the model with its path; the model returns only the parts it changed.</p>
@@ -513,7 +598,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 11 — Review and red team -->
-  <section class="slide" data-slide="11">
+  <section class="slide" data-slide="13">
     <div class="slide-num">One paid review, which also attacks</div>
     <h1 class="slide-title">Eight scores, <span class="em">six attacks</span></h1>
     <p class="slide-lead">The strong model sees the design, the record, the capacity numbers and the labelled assumptions, never the visitor's text. Code decides the verdict: every area at least 4 of 5, no blocking finding, and no critical attack the design does not already control.</p>
@@ -547,7 +632,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 12 — What the visitor gets -->
-  <section class="slide" data-slide="12">
+  <section class="slide" data-slide="14">
     <div class="slide-num">The delivered design</div>
     <h1 class="slide-title">A design you can operate, <span class="em">not just a diagram</span></h1>
     <p class="slide-lead">The Architect's result for the shop, at a private link kept for 7 days, with Markdown and JSON downloads.</p>
@@ -563,7 +648,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 13 — Launch gate -->
-  <section class="slide" data-slide="13">
+  <section class="slide" data-slide="15">
     <div class="slide-num">Proof before switching it on</div>
     <h1 class="slide-title">Eight real briefs, <span class="em">eight passing designs</span></h1>
     <p class="slide-lead"><code class="k">python -m evals.architect_eval</code>: 8 fixed cases across risk levels, end to end on the real models, two at a time like production. Run by hand because it spends real money; never part of the test suite.</p>
@@ -588,7 +673,7 @@ mandatory: <span class="out">human_gate</span>   (approval mode)
   </section>
 
   <!-- 14 — Cost and safety -->
-  <section class="slide" data-slide="14">
+  <section class="slide" data-slide="16">
     <div class="slide-num">Cost and safety controls</div>
     <h1 class="slide-title">Every design has <span class="em">a hard ceiling</span></h1>
     <p class="slide-lead">One lock checks the switch, stop-all, the weekly brake, the daily budget, the visitor's daily count and the queue before a design starts. Inside the run, the shared gateway checks the budget before every model call.</p>
@@ -617,11 +702,11 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 15 — Trust boundaries in 3D -->
-  <section class="slide" data-slide="15">
+  <section class="slide" data-slide="17">
     <div class="slide-num">Trust boundaries</div>
     <h1 class="slide-title">Three zones, <span class="em">and what may cross</span></h1>
     <div class="split">
-      <div class="canvas-wrap" id="canvas-15">
+      <div class="canvas-wrap" id="canvas-17">
         <div class="canvas-wait">Loading the 3D view.</div>
         <div class="canvas-hint">Amber: /custom calls the Claude API from the browser with the visitor's key, around the server</div>
       </div>
@@ -635,7 +720,7 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 16 — Decisions -->
-  <section class="slide" data-slide="16">
+  <section class="slide" data-slide="18">
     <div class="slide-num">Decisions and trade-offs</div>
     <h1 class="slide-title">What was chosen, <span class="em">and what it costs</span></h1>
     <div class="metric-table" style="--cols: 1.15fr 0.9fr 1.6fr 1.3fr">
@@ -651,7 +736,7 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 17 — Failure, tests, ops -->
-  <section class="slide" data-slide="17">
+  <section class="slide" data-slide="19">
     <div class="slide-num">Failure, testing and operations</div>
     <h1 class="slide-title">Built to fail <span class="em">in a known way</span></h1>
     <div class="card-grid">
@@ -679,7 +764,7 @@ if spent_today &gt;= cfg.daily_usd:
   </section>
 
   <!-- 18 — Summary -->
-  <section class="slide" data-slide="18">
+  <section class="slide" data-slide="20">
     <div class="slide-num">Summary</div>
     <h1 class="slide-title">Draft freely, <span class="em">decide in code</span></h1>
     <div class="split">
@@ -705,7 +790,7 @@ if spent_today &gt;= cfg.daily_usd:
   <div class="nav-left"><button class="btn" id="prev-btn">← Prev</button></div>
   <div class="nav-center">
     <div class="step-dots" id="dots" role="group" aria-label="Slides"></div>
-    <div class="step-label">Slide <b id="step-num">1</b> of <b>18</b></div>
+    <div class="step-label">Slide <b id="step-num">1</b> of <b>20</b></div>
   </div>
   <div class="nav-right"><button class="btn primary" id="next-btn">Next →</button></div>
 </footer>
@@ -1150,9 +1235,9 @@ function boundaryScene(container) {
 const SCENES = {
   1: canvasScene,
   2: boxScene([-2, 15, 13], [-2, 0, 2], sys, sysLinks, 34),
-  4: matrixScene,
-  8: boxScene([-2, 9, 12], [-2, 1, 1], agent, agentLinks, 30),
-  15: boundaryScene,
+  6: matrixScene,
+  10: boxScene([-2, 9, 12], [-2, 1, 1], agent, agentLinks, 30),
+  17: boundaryScene,
 };
 
 function start(s) {
@@ -1182,5 +1267,25 @@ const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Pr
 ready.then(() => show(window.deckSlide()));
 </script>
 
+
+<script>
+/* Flowchart slides: pick a case to light its path (data-path lists the case ids that use each element). */
+function pickDiagram(id, cases, first) {
+  var wrap = document.getElementById(id); if (!wrap) return;
+  var pick = wrap.querySelector('.pick'), note = wrap.querySelector('.diag-note');
+  function show(cid) {
+    wrap.querySelectorAll('[data-path]').forEach(function (el) { el.classList.toggle('on', el.getAttribute('data-path').split(' ').indexOf(cid) >= 0); });
+    var c = cases.filter(function (x) { return x[0] === cid; })[0];
+    note.textContent = c[1] + ': ' + c[2];
+    pick.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.case === cid)); });
+  }
+  cases.forEach(function (c) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = c[1]; b.dataset.case = c[0];
+    b.addEventListener('click', function () { show(c[0]); }); pick.appendChild(b);
+  });
+  show(first);
+}
+  pickDiagram('bp-diag', [["first", "Passes first time", "The design clears the 24 lint and 7 consistency rules and shows every must-have; one review scores 8 areas and attacks the design. It passes and the verdict and price come back."], ["fix", "Lint fails, fix", "Check finds a lint or consistency problem. The fix step repairs it and check runs again; up to 4 rounds."], ["gap", "Must-have not shown", "The description said something the design does not show (a number, a region, a retention period). The gap goes to the fix step, at most 2 times; after that it is listed as 'Not shown in the design'."], ["back", "Review sends it back", "The reviewer finds real problems, scores a weak area or lands an attack. The design goes back to fix and then through check and review again, up to 3 review rounds."], ["stop", "Model step fails", "If the draft step cannot produce a design, the graph exits early to finish with no design and says why. A failed model step never becomes a made-up design."], ["used", "Rounds used up", "After 4 fix rounds the graph stops trying and goes to finish; the verdict shows what is still wrong rather than hiding it."]], 'first');
+</script>
 </body>
 </html>
