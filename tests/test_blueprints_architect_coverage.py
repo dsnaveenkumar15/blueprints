@@ -47,3 +47,7 @@ def test_a_model_that_never_returns_json_fails_the_step_not_the_run():
 def test_the_extraction_prompt_treats_the_visitor_text_as_data_and_asks_for_other_spellings():
     text = prompts.MUSTHAVES_SYSTEM
     assert text.startswith(prompts.UNTRUSTED) and "any_of" in text and "never" in text.lower() and "separators" in text
+
+
+def test_a_sentence_that_joins_several_rules_is_split_into_one_must_have_each():
+    assert "one rule per" in prompts.MUSTHAVES_SYSTEM.lower() and "never show" in prompts.MUSTHAVES_SYSTEM
