@@ -113,3 +113,7 @@ Pick a **First** and a **Second** design and press **Compare**: controls, failur
 - That the cost figures are measurements: tokens per step are estimates and prices carry a date.
 - That Design mine is private: the owner can read runs for 7 days.
 - That Design mine is always available: it can be switched off or run into the daily spend cap.
+
+## Try it
+
+Example finder inputs and a Design mine example are in `test-data/` next to this file (start with `test-data/README.md`).
