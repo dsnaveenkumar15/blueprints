@@ -55,6 +55,15 @@ WHY = {"latency": "Interactive answers rule out agent loops.",
        "knowledge": "Document lookup adds a retrieval component.",
        "quality_critical": "A strict quality bar adds an evaluator loop."}
 COST_FIELDS = ("volume_per_day", "budget_usd_month")
+NUMBER_FIELDS = COST_FIELDS     # taken as the visitor wrote them: rounding 4,000 a day to 10,000 once failed a design on cost
+
+
+def allowed_values() -> dict:
+    """What the model may fill each profile field with: the listed values, except the two numbers, which may be any whole number."""
+    allowed = {f: [v for v, _ in OPTIONS[f]] for f in DEFAULTS}
+    for f in NUMBER_FIELDS:
+        allowed[f] = "any whole number, as the description states it"
+    return allowed
 
 
 class Extracted(BaseModel):
@@ -130,7 +139,7 @@ def apply_answers(profile: dict, known: list[str], asked: list[dict], answers: d
 
 
 def clarify(gateway, description: str) -> dict:
-    allowed = {f: [v for v, _ in OPTIONS[f]] for f in DEFAULTS}
+    allowed = allowed_values()
     ex = structured(gateway, "bulk", prompts.CLARIFY_SYSTEM, {"description": description, "profile_fields": allowed}, Extracted)
     profile, known = merge(ex.profile, ex.stated)
     return {"title": ex.title.strip(), "use_case": ex.use_case.strip(), "profile": profile, "known": known,
@@ -138,7 +147,7 @@ def clarify(gateway, description: str) -> dict:
 
 
 def reprofile(gateway, profile: dict, instruction: str) -> dict:
-    allowed = {f: [v for v, _ in OPTIONS[f]] for f in DEFAULTS}
+    allowed = allowed_values()
     out = structured(gateway, "bulk", prompts.REPROFILE_SYSTEM,
                      {"profile": profile, "instruction": instruction, "profile_fields": allowed}, Reprofiled)
     merged, _ = merge({**profile, **out.profile}, list(DEFAULTS))

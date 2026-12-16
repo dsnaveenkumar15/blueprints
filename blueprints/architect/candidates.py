@@ -33,7 +33,7 @@ def pin(body, brief_: dict, topology: str) -> dict:
 
 
 def draft(gateway, topology: str, brief_: dict, decision: dict, grounding: dict, previous: dict | None = None,
-          instruction: str | None = None) -> dict:
+          instruction: str | None = None, requirements: str | None = None) -> dict:
     schema, example = _schema_and_example()
     payload = {"brief": brief_, "decision": {"topology": topology, "allowed_topologies": decision["allowed_topologies"],
                                             "mandatory": decision["mandatory"], "patterns": decision["patterns"]},
@@ -43,6 +43,8 @@ def draft(gateway, topology: str, brief_: dict, decision: dict, grounding: dict,
         payload["previous_blueprint"] = previous
     if instruction:
         payload["instruction"] = instruction
+    if requirements:
+        payload["requirements_text"] = requirements
     return pin(structured(gateway, "bulk", prompts.DRAFT_SYSTEM, payload, Draft).blueprint, brief_, topology)
 
 

@@ -57,9 +57,11 @@ class Variant(BaseModel):
     changes: Annotated[list[Annotated[str, clip(400), StringConstraints(min_length=1)]], clip_list(6)] = Field(min_length=1)
 
 
-def write(gateway, body: dict, cap: dict, alternatives: list[dict], assumptions: list[str]) -> dict:
+def write(gateway, body: dict, cap: dict, alternatives: list[dict], assumptions: list[str], requirements: str | None = None) -> dict:
     payload = {"blueprint": body, "capacity": cap, "alternatives": alternatives, "assumptions": assumptions,
                "record_rules": RECORD_RULES}
+    if requirements:
+        payload["requirements_text"] = requirements
     rec = structured(gateway, "bulk", prompts.RECORD_SYSTEM, payload, Record).model_dump()
     extra = [a for a in rec["alternatives"] if a["topology"] not in {c["topology"] for c in alternatives}][:1]
     rec["alternatives"] = [Alternative.model_validate(a).model_dump() for a in alternatives] + extra

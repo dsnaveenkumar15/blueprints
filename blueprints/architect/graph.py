@@ -30,6 +30,7 @@ class State(TypedDict, total=False):
     assumptions: list
     previous: dict | None
     instruction: str | None
+    requirements: str | None
     decision: dict
     grounding: dict
     scores: list
@@ -108,7 +109,8 @@ def build_graph(ctx: Context):
             topology = previous["topology"]               # a refine keeps the design's shape unless the rules now forbid it
         ctx.emit("candidate", {"topology": topology, "status": "drafting"})
         try:
-            body = candidates.draft(gw, topology, state["brief"], d, state["grounding"], previous, state.get("instruction"))
+            body = candidates.draft(gw, topology, state["brief"], d, state["grounding"], previous, state.get("instruction"),
+                                    state.get("requirements"))
         except STEP_ERRORS as exc:
             note = _reason(exc)
             ctx.emit("candidate", {"topology": topology, "status": "failed", "reason": note})
@@ -124,7 +126,8 @@ def build_graph(ctx: Context):
 
     def record_node(state):
         try:
-            rec = record.write(gw, state["body"], state["capacity"], state["alternatives"], state.get("assumptions") or [])
+            rec = record.write(gw, state["body"], state["capacity"], state["alternatives"], state.get("assumptions") or [],
+                              state.get("requirements"))
         except STEP_ERRORS as exc:          # a missing record is a check problem the fix loop can address
             return {"record": None, "note": _reason(exc)} if isinstance(exc, BudgetExceeded) else {"record": None}
         return {"record": rec}
@@ -144,7 +147,7 @@ def build_graph(ctx: Context):
     def fix_node(state):
         try:
             body, rec = fix.run(gw, state["body"], state.get("record"), state["problems"], state["brief"], state["body"]["topology"],
-                                state["grounding"]["limits"])
+                                state["grounding"]["limits"], state.get("requirements"))
         except STEP_ERRORS as exc:
             return {"note": _reason(exc), "fix_rounds": state["fix_rounds"] + 1}
         ctx.emit("info", {"text": f"Fix round {state['fix_rounds'] + 1}: addressed {len(state['problems'])} problem(s)"})

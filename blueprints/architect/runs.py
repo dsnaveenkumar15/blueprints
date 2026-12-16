@@ -81,7 +81,7 @@ def design(gw, emit, inp: dict, src: dict) -> tuple[str, dict]:
                   index_rows=src["index_rows"], entry_for=src["entry_for"], patterns=src["patterns"])
     result = run_design(ctx, {"brief": candidates.brief(inp["title"], inp["use_case"], profile),
                               "assumptions": inp.get("assumptions") or [], "previous": inp.get("previous"),
-                              "instruction": inp.get("instruction")})
+                              "instruction": inp.get("instruction"), "requirements": inp.get("description")})
     return result["verdict"], result
 
 

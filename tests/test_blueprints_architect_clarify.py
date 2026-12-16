@@ -79,3 +79,26 @@ def test_a_nightly_job_stated_by_the_model_is_taken_as_one_request_a_day_and_not
     out = clarify.clarify(gw, "Every night, reads new papers and writes a digest.")
     assert out["profile"]["volume_per_day"] == 1 and out["profile"]["latency"] == "batch"
     assert all(q["field"] not in ("volume_per_day", "latency") for q in out["questions"])
+
+
+def test_a_stated_volume_and_budget_keep_their_own_numbers_not_the_nearest_option():
+    profile, known = clarify.merge({"volume_per_day": 4000, "budget_usd_month": 3000}, ["volume_per_day", "budget_usd_month"])
+    assert profile["volume_per_day"] == 4000 and profile["budget_usd_month"] == 3000
+    assert known == ["volume_per_day", "budget_usd_month"]
+
+
+def test_the_model_may_give_volume_and_budget_as_any_number_not_only_the_listed_values():
+    import json
+    seen = []
+    gw = scripted_gateway({"free": [reply({"title": "T", "use_case": "u", "profile": {"volume_per_day": 4000}, "stated": ["volume_per_day"]})]})
+    real = gw.invoke
+    gw.invoke = lambda messages, role=None: (seen.append(messages), real(messages, role=role))[1]
+    out = clarify.clarify(gw, "About 4,000 requests a day.")
+    fields = json.loads(seen[0][1].content.split("<untrusted_brief>")[1].split("</untrusted_brief>")[0])["profile_fields"]
+    assert out["profile"]["volume_per_day"] == 4000
+    assert isinstance(fields["volume_per_day"], str) and isinstance(fields["budget_usd_month"], str)
+    assert "whole number" in fields["volume_per_day"] and "whole number" in fields["budget_usd_month"]
+    assert fields["risk"] == ["low", "medium", "high"]
+    from blueprints.architect import prompts
+    text = prompts.CLARIFY_SYSTEM.lower()
+    assert "exactly as written" in text and "never round" in text and "average" in text

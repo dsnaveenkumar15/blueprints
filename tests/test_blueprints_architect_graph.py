@@ -85,3 +85,12 @@ def test_a_refine_drafts_one_candidate_from_the_previous_design():
     result, _, gw = run(clean_routes(draft=[draft()]), previous=good(), instruction="budget $300 a month")
     first = next(m[1].content for m in gw.model.calls if "reference architectures" in m[0].content)
     assert "previous_blueprint" in first and "budget $300 a month" in first and result["verdict"] == "passed"
+
+
+def test_the_visitors_text_reaches_the_draft_the_record_and_the_fix_but_never_the_review():
+    result, _, gw = run(clean_routes(draft=[broken()], fix=[reply({"blueprint": {"components": good()["components"]}, "record": None})],
+                                      review=[reply(PASS)]),
+                        requirements="Emergency cases reach a human within 5 minutes.")
+    sent = {k: [m[1].content for m in gw.model.calls if marker in m[0].content] for k, marker in gw.model.MARKERS.items()}
+    assert all("5 minutes" in c for c in sent["draft"] + sent["record"] + sent["fix"]) and sent["draft"] and sent["record"] and sent["fix"]
+    assert sent["review"] and not any("5 minutes" in c for c in sent["review"])

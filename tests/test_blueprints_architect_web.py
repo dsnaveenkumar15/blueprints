@@ -105,6 +105,13 @@ def test_refine_starts_a_new_run_from_the_previous_design(client):
     assert child["mode"] == "refine" and child["input"]["previous"]["id"] and child["input"]["parent"] == rid
 
 
+def test_a_refine_keeps_the_visitors_description_for_the_designer(client):
+    rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True, "description": "No email, ever."}, "new", "y", time.time())
+    runs.STORE.finish(client.conn, rid, "passed", finished(), None, time.time())
+    r = client.post(f"/api/architect/runs/{rid}/refine", json={"instruction": "budget $300 a month"}, headers=H)
+    assert runs.STORE.get_run(client.conn, r.json()["id"])["input"]["description"] == "No email, ever."
+
+
 def test_a_design_older_than_seven_days_is_gone_when_its_page_is_opened(client):
     rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True}, "new", "z", time.time() - 8 * 86400)
     runs.STORE.finish(client.conn, rid, "passed", finished(), None, time.time() - 8 * 86400)

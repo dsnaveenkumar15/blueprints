@@ -148,6 +148,8 @@ def refine(run_id: str, request: Request, body: Refine, conn=Depends(_db)):
     inp = {"phase": "design", "consent": run["input"].get("consent") is True, "title": r["brief"]["title"],
            "use_case": r["brief"]["use_case"], "profile": r["brief"]["profile"], "assumptions": r.get("assumptions") or [],
            "previous": r["blueprint"], "instruction": body.instruction.strip(), "parent": run_id}
+    if run["input"].get("description"):
+        inp["description"] = run["input"]["description"]
     try:
         rid = STORE.create_checked(conn, request.app.state.architect_config, inp, "refine", _ip_hash(request, conn), now)
     except LimitError as exc:

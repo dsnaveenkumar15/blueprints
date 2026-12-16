@@ -30,10 +30,12 @@ def _problems_of(exc: ValidationError) -> str:
 
 
 def run(gateway, body: dict, rec: dict | None, problems: list[dict], brief_: dict, topology: str,
-        limits: dict | None = None) -> tuple[dict, dict]:
+        limits: dict | None = None, requirements: str | None = None) -> tuple[dict, dict]:
     schema, _ = _schema_and_example()
     payload = {"blueprint": body, "record": rec, "problems": problems[:MAX_PROBLEMS], "schema": schema,
                "constraints": limits or {}, "linter_rules": LINTER_RULES}
+    if requirements:
+        payload["requirements_text"] = requirements
     last = ""
     for attempt in (1, 2):
         out = structured(gateway, "bulk", prompts.FIX_SYSTEM, payload, Fixed)

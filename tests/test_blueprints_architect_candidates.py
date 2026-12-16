@@ -30,3 +30,14 @@ def test_topology_differs_is_not_counted_as_a_warning():
     alt["topology"] = "workflow"
     s = candidates.score(alt, CONTEXT, load_pricing(), NOW)
     assert s["warnings"] == 0 and s["topology"] == "workflow"
+
+
+def test_the_visitors_own_words_reach_the_draft_as_requirements_text():
+    seen = []
+    gw = scripted_gateway({"free": [reply({"blueprint": good()})]})
+    real = gw.invoke
+    gw.invoke = lambda messages, role=None: (seen.append(messages[1].content), real(messages, role=role))[1]
+    b = candidates.brief("Refund support agent", "customer support", good()["profile"])
+    candidates.draft(gw, "router", b, decide(b["profile"]), {"limits": {}, "references": [], "patterns": []},
+                     requirements="It may not approve anything above Rs 2 lakh.")
+    assert "requirements_text" in seen[0] and "Rs 2 lakh" in seen[0]
