@@ -15,8 +15,26 @@ def test_home_is_a_gallery_with_the_filters_in_the_hero(settings):
     assert 'class="hero bp-hero"' in html and html.index('name="use_case"') < html.index('class="gallery"')
     assert html.count('class="bp-card"') == 4 and html.count('class="topo') >= 4
     assert 'href="/b/support-agent"' in html and "/mo" in html and "Passes linter" in html
-    for href in ('href="/finder"', 'href="/patterns"', 'href="/custom"'):
+    for href in ('href="/finder"', 'href="/patterns"', 'href="/architect"'):
         assert href in html
+    assert 'href="/custom"' not in html
+
+
+def test_the_menu_names_the_two_ways_in_by_what_they_do(settings):
+    build_release(settings)
+    html = home(settings)
+    nav = html[html.index('aria-label="Blueprints"'):]
+    nav = nav[:nav.index("</nav>")]
+    assert ">Find a design</a>" in nav and ">Design mine</a>" in nav
+    assert ">Finder<" not in nav and ">Architect<" not in nav and ">Custom<" not in nav
+
+
+def test_the_old_custom_page_sends_visitors_to_the_architect_and_its_api_is_gone(settings):
+    c = TestClient(create_app(settings), base_url="http://blueprints.localhost")
+    r = c.get("/custom", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/architect"
+    assert c.post("/api/custom/prompt", json={}).status_code == 404 and c.post("/api/custom/check", json={}).status_code == 404
+    assert c.get("/static/blueprints-custom.js").status_code == 404
 
 
 def test_filtered_gallery_shows_only_matches(settings):

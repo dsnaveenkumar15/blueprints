@@ -33,13 +33,13 @@ PLANETS = {
         "headline": "Start your AI agent from a checked, priced design.",
         "lede": "Reference architectures for AI agents. Each one passes a linter, comes with a monthly cost "
                 "estimate and is updated when the tools it relies on change.",
-        "action": ("Find one for my case", "/finder"), "second": ("Draft a custom one", "/custom"),
+        "action": ("Find one for my case", "/finder"), "second": ("Design one for me", "/architect"),
         "theme": {"default": "light", "css": "/static/themes/blueprints/theme.css?v=10", "mark": "/static/themes/blueprints/mark.svg",
                   "preload": ["/static/themes/blueprints/fonts/manrope-latin.woff2"]},
         "steps": [("Describe your case", "Answer a few questions about the task, its risk and its volume."),
                   ("Get matching blueprints", "Each shows its topology, required controls, failure modes and cost "
                                               "per month."),
-                  ("Compare or customise", "Put two side by side, or draft your own and check it with the same "
-                                           "linter.")],
+                  ("Compare or design", "Put two side by side, or describe your own system and have it designed, "
+                                        "priced and checked.")],
     },
 }

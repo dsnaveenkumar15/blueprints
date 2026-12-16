@@ -131,9 +131,9 @@ def test_nan_in_a_json_body_is_a_422_not_a_500(app, path, body):
     assert r.status_code == 422 and r.json()["error"] == "invalid request"
 
 
-@pytest.mark.parametrize("path, body", [("/api/finder", {"risk": "nope"}), ("/api/finder/prefill", {"text": "x"}), ("/api/custom/prompt", {"title": ""})])
+@pytest.mark.parametrize("path, body", [("/api/finder", {"risk": "nope"}), ("/api/finder/prefill", {"text": "x"})])
 def test_invalid_bodies_still_spend_the_rate_limit(app, path, body):
-    for name in ("finder_limiter", "prefill_limiter", "custom_limiter"):
+    for name in ("finder_limiter", "prefill_limiter"):
         setattr(app.state, name, RateLimiter(per_minute=1, burst=1))
     c = blueprints(app)
     assert c.post(path, json=body).status_code == 422

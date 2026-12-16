@@ -28,4 +28,4 @@ def test_blueprints_still_work_when_the_other_roots_do_not_exist(tmp_path):
     c = TestClient(create_app(settings), base_url="http://blueprints.localhost")
     r = c.post("/api/lint-blueprint", json=good())
     assert r.status_code == 200 and any(v["rule"] == "tool-not-eligible" for v in r.json()["lint"]["violations"])
-    assert c.get("/").status_code == 200 and c.get("/finder").status_code == 200 and c.get("/custom").status_code == 200
+    assert c.get("/").status_code == 200 and c.get("/finder").status_code == 200 and c.get("/architect").status_code == 200

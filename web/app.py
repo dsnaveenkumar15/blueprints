@@ -165,7 +165,6 @@ def _wire_blueprints(app: FastAPI, settings: Settings, homes: dict) -> None:
     app.state.lint_limiter = RateLimiter(per_minute=30, burst=10)
     app.state.finder_limiter = RateLimiter(per_minute=20, burst=10)
     app.state.prefill_limiter = RateLimiter(per_minute=10, burst=5)
-    app.state.custom_limiter = RateLimiter(per_minute=10, burst=5)
     homes["blueprints"] = blueprints_site.home
     app.include_router(blueprints_site.router)
     app.include_router(blueprints_api.router)
@@ -220,8 +219,8 @@ def create_app(settings: Settings) -> FastAPI:
         else:
             request.state.planet = planet
             response = await call_next(request)
-        # Only Trust's BYOK deep audit and Blueprints' custom page talk to the Claude API, from the visitor's browser.
-        browser_claude = planet == "trust" or (planet == "blueprints" and request.url.path == "/custom")
+        # Only Trust's BYOK deep audit talks to the Claude API, from the visitor's browser.
+        browser_claude = planet == "trust"
         apply_security_headers(response, "'self' https://api.anthropic.com" if browser_claude else "'self'")
         return response
 

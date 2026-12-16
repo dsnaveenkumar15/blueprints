@@ -2,7 +2,7 @@
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from web.published import PublishedData
 
@@ -172,8 +172,7 @@ def compare_page(request: Request):
     return render(request, "blueprints_compare.html", pair=(a, b), table=compare_rows(a, b), rows=rows, ids=ids)
 
 
-@router.get("/custom", response_class=HTMLResponse)
-def custom_page(request: Request):
-    from web.app import render
-    from web.blueprints_api import BYOK_MODELS   # local import: blueprints_api imports this module
-    return render(request, "blueprints_custom.html", byok_models=BYOK_MODELS)
+@router.get("/custom")
+def custom_page():
+    """The page that drafted a design with the visitor's own API key was folded into the architect (2026-12-16)."""
+    return RedirectResponse("/architect", status_code=301)
