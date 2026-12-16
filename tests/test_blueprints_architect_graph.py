@@ -94,3 +94,49 @@ def test_the_visitors_text_reaches_the_draft_the_record_and_the_fix_but_never_th
     sent = {k: [m[1].content for m in gw.model.calls if marker in m[0].content] for k, marker in gw.model.MARKERS.items()}
     assert all("5 minutes" in c for c in sent["draft"] + sent["record"] + sent["fix"]) and sent["draft"] and sent["record"] and sent["fix"]
     assert sent["review"] and not any("5 minutes" in c for c in sent["review"])
+
+
+
+EMERGENCY = {"text": "Emergency cases reach a human within 5 minutes.", "any_of": ["5 minutes", "five minutes"]}
+
+
+def fixed_summary():
+    return reply({"blueprint": {"summary": "Emergency cases reach a human within 5 minutes; the rest wait for the nurse."}, "record": None})
+
+
+def test_a_must_have_the_draft_misses_goes_to_the_fix_step_and_is_then_shown():
+    routes = clean_routes(musthaves=[reply({"musthaves": [EMERGENCY]})], fix=[fixed_summary()])
+    result, events, gw = run(routes, requirements="Emergency cases reach a human within 5 minutes.")
+    checks = [p for t, p in events if t == "check"]
+    assert checks[0]["rules"] == ["requirements-coverage"] and checks[-1]["problems"] == 0
+    fix_call = next(m[1].content for m in gw.model.calls if "You fix a design" in m[0].content)
+    assert "The description says: Emergency cases reach a human within 5 minutes." in fix_call
+    assert result["verdict"] == "passed" and result["uncovered"] == [] and result["musthaves"] == [EMERGENCY["text"]]
+
+
+def test_a_must_have_the_fix_cannot_add_is_listed_as_not_shown_but_does_not_block_a_passing_review():
+    nothing = reply({"blueprint": {}, "record": None})
+    routes = clean_routes(musthaves=[reply({"musthaves": [EMERGENCY]})], fix=[nothing, nothing])
+    result, events, _ = run(routes, requirements="Emergency cases reach a human within 5 minutes.")
+    assert result["verdict"] == "passed" and result["uncovered"] == [EMERGENCY["text"]]
+    assert "Not shown in the design" in result["reason"] and EMERGENCY["text"] in result["reason"]
+
+
+def test_without_the_visitors_text_no_must_haves_are_listed_and_no_extra_model_call_is_made():
+    result, _, gw = run(clean_routes())
+    assert result["musthaves"] == [] and result["uncovered"] == []
+    assert not any("must-haves" in m[0].content for m in gw.model.calls)
+
+
+def test_a_failed_extraction_is_said_and_the_design_goes_on():
+    result, events, _ = run(clean_routes(musthaves=[reply("no json"), reply("none")]), requirements="Anything.")
+    assert result["verdict"] == "passed" and result["musthaves"] == []
+    assert any(t == "info" and "must-haves" in p["text"] for t, p in events)
+
+
+def test_a_not_ready_design_also_lists_what_it_does_not_show():
+    nothing = reply({"blueprint": {}, "record": None})
+    routes = clean_routes(musthaves=[reply({"musthaves": [EMERGENCY]})], fix=[nothing, nothing, nothing, nothing, nothing, nothing],
+                          review=[reply(FAIL)] * 3)
+    result, _, _ = run(routes, requirements="Emergency cases reach a human within 5 minutes.")
+    assert result["verdict"] == "not_ready" and "Not shown in the design: " + EMERGENCY["text"] in result["reason"]

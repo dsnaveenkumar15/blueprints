@@ -24,7 +24,7 @@ RUN_ID = re.compile(r"[0-9a-f]{32}")
 STREAM_SECONDS = 180
 FINISHED = ("passed", "not_ready")
 PRIVATE = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"}
-STEPS = [("clarify", "Clarify"), ("decide", "Decide"), ("ground", "Ground"), ("candidates", "Draft the design"),
+STEPS = [("clarify", "Clarify"), ("musthaves", "Must-haves"), ("decide", "Decide"), ("ground", "Ground"), ("candidates", "Draft the design"),
          ("capacity", "Capacity"), ("record", "Decision record"), ("check", "Check"), ("fix", "Fix"),
          ("review", "Red team and review"), ("finish", "Finish")]
 HOW = [("Describe it", "A few sentences about what the system should do. The agent asks only the questions that change the design."),

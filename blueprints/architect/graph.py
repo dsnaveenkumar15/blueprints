@@ -10,7 +10,7 @@ from typing import Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from blueprints.architect import alternatives, candidates, consistency, fix, record, review
+from blueprints.architect import alternatives, candidates, consistency, coverage, fix, record, review
 from blueprints.architect.capacity import capacity
 from blueprints.architect.ground import ground
 from blueprints.architect.llm import StepFailed
@@ -21,8 +21,9 @@ from core.agent.gateway import BudgetExceeded
 
 MAX_FIX_ROUNDS = 4
 MAX_REVIEW_ROUNDS = 3
+MAX_COVERAGE_ROUNDS = 2     # the times a missing must-have is sent to the fix step; after that it is listed as not shown
 STEP_ERRORS = (BudgetExceeded, RuntimeError, StepFailed)
-NODES = ("decide", "ground", "candidates", "capacity", "record", "check", "fix", "review", "finish")
+NODES = ("musthaves", "decide", "ground", "candidates", "capacity", "record", "check", "fix", "review", "finish")
 
 
 class State(TypedDict, total=False):
@@ -31,6 +32,9 @@ class State(TypedDict, total=False):
     previous: dict | None
     instruction: str | None
     requirements: str | None
+    musthaves: list | None
+    coverage_rounds: int
+    uncovered: list
     decision: dict
     grounding: dict
     scores: list
@@ -90,6 +94,16 @@ def _safe(fn, *args, default=None):
 def build_graph(ctx: Context):
     gw = ctx.gateway
 
+    def musthaves_node(state):
+        items = state.get("musthaves") or []
+        if state.get("requirements") and not items:
+            try:
+                items = coverage.extract(gw, state["requirements"])
+                ctx.emit("info", {"text": f"{len(items)} must-have(s) taken from the description"})
+            except STEP_ERRORS as exc:     # unchecked must-haves are a weaker design check, not a failed run
+                ctx.emit("info", {"text": f"Could not list the must-haves, so they are not checked: {_reason(exc)}"})
+        return {"musthaves": items, "coverage_rounds": 0, "uncovered": []}
+
     def decide_node(state):
         d = decide(state["brief"]["profile"])
         ctx.emit("info", {"text": f"Topology {d['topology']}; {len(d['mandatory'])} mandatory control(s)"})
@@ -137,9 +151,16 @@ def build_graph(ctx: Context):
         cap = capacity(body, ctx.pricing, ctx.clock())
         checks = (consistency.lint_problems(body, ctx.lint_context, bool(state.get("chosen_alt")))
                   + consistency.check(body, state.get("record"), cap, None, ctx.lint_context, ctx.pricing, ctx.clock()))
+        gaps = coverage.missing(state.get("musthaves") or [], body, state.get("record"))
+        rounds = state.get("coverage_rounds", 0)
+        extra = []
+        if gaps and rounds < MAX_COVERAGE_ROUNDS:
+            extra, rounds = coverage.checks(gaps), rounds + 1
+        checks = checks + extra
         ctx.emit("check", {"problems": len(checks), "rules": sorted({c["rule"] for c in checks})[:12],
                            "first": [f"{c['path']}: {c['message'][:110]}" for c in checks[:3]]})
-        out = {"capacity": cap, "problems": fix.from_checks(checks), "check_open": len(checks)}
+        out = {"capacity": cap, "problems": fix.from_checks(checks), "check_open": len(checks),
+               "coverage_rounds": rounds, "uncovered": [g["text"] for g in gaps]}
         if not checks:
             out["best"] = {"body": body, "record": state.get("record")}
         return out
@@ -190,6 +211,8 @@ def build_graph(ctx: Context):
             reason = f"{state['check_open']} check problem(s) remained after the fix rounds."
         else:
             reason = "The architect review did not pass."
+        if state.get("uncovered"):
+            reason += " Not shown in the design: " + " ".join(state["uncovered"])
         now = ctx.clock()
         result = {"verdict": "passed" if passed else "not_ready", "reason": reason, "brief": state["brief"],
                   "assumptions": state.get("assumptions") or [], "blueprint": body, "record": chosen.get("record"),
@@ -197,6 +220,7 @@ def build_graph(ctx: Context):
                   "capacity": _safe(capacity, body, ctx.pricing, now) if body else None,
                   "cost": _safe(estimate, body, ctx.pricing, now) if body else None,
                   "diagram": _safe(to_mermaid, body, default="") if body else "",
+                  "musthaves": [m["text"] for m in state.get("musthaves") or []], "uncovered": state.get("uncovered") or [],
                   "review": r, "redteam": (r or {}).get("attacks") or [], "residual": (r or {}).get("residual") or [], "alternatives": state.get("alternatives") or [],
                   "scores": state.get("scores") or [], "problems": state.get("problems") or [], "decision": state.get("decision")}
         ctx.emit("result", {"verdict": result["verdict"], "reason": reason})
@@ -229,11 +253,12 @@ def build_graph(ctx: Context):
         return "fix"
 
     g = StateGraph(State)
-    for name, fn in (("decide", decide_node), ("ground", ground_node), ("candidates", candidates_node),
+    for name, fn in (("musthaves", musthaves_node), ("decide", decide_node), ("ground", ground_node), ("candidates", candidates_node),
                      ("capacity", capacity_node), ("record", record_node), ("check", check_node), ("fix", fix_node),
                      ("review", review_node), ("finish", finish_node)):
         g.add_node(name, _timed(ctx, name, fn))
-    g.add_edge(START, "decide")
+    g.add_edge(START, "musthaves")
+    g.add_edge("musthaves", "decide")
     g.add_edge("decide", "ground")
     g.add_edge("ground", "candidates")
     g.add_conditional_edges("candidates", after_candidates, ["capacity", "finish"])
