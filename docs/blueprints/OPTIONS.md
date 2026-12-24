@@ -97,6 +97,10 @@ Pick a **First** and a **Second** design and press **Compare**: controls, failur
   site a run is capped at $0.20 and the whole site at $0.25 a day, and the owner can switch new designs off (the page then
   says it is not taking new designs).
 
+**Built, not deployed yet (2026-12-24):** a box "Show me the draft before the final review" (approve, up to two changes, or
+stop; the draft waits 30 minutes), designs that continue after a server restart, a "Try a sample" row on `/finder`,
+`/architect` and `/compare`, and a "See a finished example" link when the owner has marked a run.
+
 ## Answers I can give safely
 
 - "Who picks the architecture?" Fixed rules (`blueprints/decision.py`) pick the topology and mandatory controls from your

@@ -25,6 +25,7 @@ detail.
 | 2026-10-11 | Nightly generation paused from the owner's console until the waiting drafts are reviewed; the private report lists recent runs and batch jobs (metadata only) for the console |
 | 2026-11-12 | Engineering explainer deck (`docs/blueprints/explainer.html`): 18 slides in Blueprints' own look, with a 3D design canvas of a real Architect design, the system, a decision matrix of five real profiles against the six topologies, the Architect graph and the trust boundaries (the visitor's own key never reaches the server); the cost model, review and red team worked from that design. Every number checked against the code, the published library and the launch-gate record. The architecture diagram now shows web reading Trust and Radar data for lint context |
 | 2026-12-16 | Explainer deck: a "Try it" slide (slide 3) with the three finder scenarios and the Design mine example; deck is now 22 slides. |
+| 2026-12-24 | Built, **not deployed yet**: Architect checkpoints (a design cut off by a restart continues from its last finished step, at most twice), an optional approval step before the final review (approve, up to two changes, or stop), ready samples in the Finder, Architect and Compare pages, and a link to a finished example when the owner has marked one |
 
 ## Open items
 

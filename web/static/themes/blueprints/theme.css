@@ -126,7 +126,6 @@
 .arch-form textarea { width: 100%; min-height: 170px; font: inherit; padding: 14px 16px; border-radius: var(--r-lg); border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink); }
 .arch-count { margin: -4px 0 0; text-align: right; font-size: 13px; }
 .arch-examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; font-size: 14px; color: var(--muted); }
-.arch-examples .chip { border: 0; cursor: pointer; font: inherit; font-weight: 700; }
 .arch-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
 .arch-consent input { margin-top: 3px; }
 .arch-live { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 18px; align-items: start; }
@@ -158,11 +157,34 @@
 .arch-bar.s4 { width: 80%; }
 .arch-bar.s5 { width: 100%; }
 .arch-trace { max-height: 420px; overflow: auto; font-size: 12px; color: var(--muted); }
+.arch-log .is-note { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); color: var(--ink); }
+.arch-resumed { padding-left: 10px; border-left: 3px solid var(--accent); font-size: 14px; color: var(--ink-2); }
+.arch-badge-wait { margin: 32px 0 0; background: var(--accent-soft); color: var(--accent); }
+.arch-badge-wait + h1 { margin-top: 16px; }
+.arch-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0 12px; }
+.arch-facts div { padding: 14px 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-md); box-shadow: var(--shadow-1); }
+.arch-facts dt { font-size: 13px; color: var(--muted); }
+.arch-facts dd { margin: 2px 0 0; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.arch-facts dd.muted { font-size: 13px; font-weight: 500; }
+.arch-decide { margin-top: 24px; padding: 6px 22px 14px; border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1); }
+.arch-decide > p:first-of-type { display: flex; flex-wrap: wrap; gap: 8px; }
 .arch-refine { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 24px; }
 .arch-refine label { flex: 1 1 100%; }
 .arch-refine input { flex: 1 1 280px; }
-@media (max-width: 760px) { .arch-live { grid-template-columns: 1fr; } .arch-score { grid-template-columns: 120px minmax(0, 1fr) 20px; } }
+@media (max-width: 760px) { .arch-live { grid-template-columns: 1fr; } .arch-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .arch-score { grid-template-columns: 120px minmax(0, 1fr) 20px; } }
 @media (prefers-reduced-motion: no-preference) {
   .arch-steps .node.is-active { animation: arch-pulse 1.6s ease-in-out infinite; }
   @keyframes arch-pulse { 0%, 100% { box-shadow: var(--shadow-1); } 50% { box-shadow: 0 0 0 5px var(--accent-soft); } }
 }
+
+/* Ready samples next to an input: short buttons, then one line that says what to expect. */
+.samples { margin: 16px 0; }
+.samples p { margin: 0 0 8px; }
+.sample-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sample-row .chip { height: auto; min-height: 32px; padding: 6px 14px; border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; text-align: left; text-decoration: none; white-space: normal; }
+.sample-row .chip:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+:root[data-theme="dark"] .planet-blueprints button.chip { background: var(--accent-soft); color: var(--accent); }
+:root[data-theme="dark"] .planet-blueprints .btn-quiet:hover { background: var(--surface-2); }
+.sample-row .chip[aria-current] { outline: 2px solid var(--accent); }
+.sample-note:not(:empty) { padding-left: 10px; border-left: 3px solid var(--accent); font-size: 14px; color: var(--ink-2); }
+.arch-form .sample-note { margin: 0; }

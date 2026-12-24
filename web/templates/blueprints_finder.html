@@ -3,6 +3,11 @@
 {% block content %}
 <h1>Find a design</h1>
 <p class="muted">Describe your requirements. The topology, the mandatory controls and the nearest blueprints come from fixed rules; a small local model only helps fill the form and write notes.</p>
+<div class="samples">
+  <p id="samples-label"><b>Try a sample.</b> It fills the whole form; you press the button.</p>
+  <p class="sample-row" role="group" aria-labelledby="samples-label">{% for s in samples %}<button type="button" class="chip finder-sample" data-sample='{{ s | tojson }}'>{{ s.label }}</button>{% endfor %}</p>
+  <p id="sample-note" class="sample-note" role="status"></p>
+</div>
 <form id="describe">
   <label>Describe your system (optional, max 1000 characters)<textarea name="text" maxlength="1000"></textarea></label>
   <button>Pre-fill the form</button> <span id="describe-status" class="muted"></span>
@@ -29,5 +34,5 @@
   <button>Find a blueprint</button>
 </form>
 <section id="finder-result" aria-live="polite"></section>
-<script src="/static/blueprints-finder.js"></script>
+<script src="/static/blueprints-finder.js?v=2"></script>
 {% endblock %}

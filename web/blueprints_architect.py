@@ -1,17 +1,18 @@
 # web/blueprints_architect.py
 """The architect pages and API (spec §4.3, §7). Runs execute on background threads (core.agent.runs.Runner); the
-browser follows a run over a same-origin event stream; a waiting run shows its questions; run pages are private
+browser follows a run over a same-origin event stream; a waiting run shows its questions, or its draft to approve; run pages are private
 (noindex, no referrer) and everything is deleted after 7 days."""
 import re
 import time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from blueprints import living
+from blueprints import living, samples
 from blueprints.architect import clarify, render
-from blueprints.architect.runs import STORE, WAIT_SECONDS, LimitError
+from blueprints.architect.runs import STORE, LimitError, housekeep
 from blueprints.cost import load_pricing
 from blueprints.patterns import load_patterns
 from core.agent.stream import follow, response as stream_response
@@ -27,22 +28,26 @@ PRIVATE = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"}
 STEPS = [("clarify", "Clarify"), ("musthaves", "Must-haves"), ("decide", "Decide"), ("ground", "Ground"), ("candidates", "Draft the design"),
          ("capacity", "Capacity"), ("record", "Decision record"), ("check", "Check"), ("fix", "Fix"),
          ("review", "Red team and review"), ("finish", "Finish")]
+APPROVE_STEP = ("approve", "Your approval")          # shown only when the visitor asked to see the draft
 HOW = [("Describe it", "A few sentences about what the system should do. The agent asks only the questions that change the design."),
        ("It designs and checks", "A design drafted from the published library, a capacity model, a decision record and runbook; the linter and consistency checks must come back clean."),
        ("Red team and review", "An independent architect review that also attacks the design, and must score every area production-ready.")]
-EXAMPLES = [{"label": "Support agent with refunds",
-             "text": "A support agent for an online shop that answers order questions from our help articles and can issue refunds up to $200."},
-            {"label": "Contract review", "text": "Reviews supplier contracts for a legal team, flags risky clauses and suggests edits. Lawyers make every final decision."},
-            {"label": "Research digest", "text": "Every night, reads new papers and blog posts on a topic and writes a short digest with links for an engineering team."}]
 
 
 class StartRun(BaseModel):
     description: str = Field(min_length=1, max_length=2000)
     consent: bool
+    approval: bool = False                         # show the draft and wait before the final review
 
 
 class Answers(BaseModel):
     answers: dict[str, int] = Field(default_factory=dict)
+
+
+class Decision(BaseModel):
+    round: int
+    action: Literal["approve", "change", "stop"]
+    text: str = Field(default="", max_length=300)
 
 
 class Refine(BaseModel):
@@ -76,11 +81,6 @@ def _guard(request: Request) -> None:
         raise HTTPException(403, "cross-site request refused")
 
 
-def _housekeep(conn, now: float) -> None:
-    STORE.expire(conn, now)
-    STORE.expire_waiting(conn, now, WAIT_SECONDS)
-
-
 def _run_or_404(conn, run_id: str) -> dict:
     run = STORE.get_run(conn, run_id) if RUN_ID.fullmatch(run_id) else None
     if run is None:
@@ -93,8 +93,8 @@ def architect_page(request: Request, conn=Depends(_db)):
     from web.app import render as page
     cfg = request.app.state.architect_config
     available = cfg.enabled and STORE.is_enabled(conn) and STORE.day_spend(conn, time.time()) < cfg.daily_usd
-    return page(request, "blueprints_architect.html", available=available, examples=EXAMPLES, how=HOW,
-                free_model=bool(cfg.public_models))
+    return page(request, "blueprints_architect.html", available=available, examples=samples.DESIGN, how=HOW,
+                free_model=bool(cfg.public_models), finished=STORE.showcases(conn, "passed")[:1])
 
 
 @router.post("/api/architect/runs")
@@ -106,10 +106,11 @@ def start_run(request: Request, body: StartRun, conn=Depends(_db)):
     if not text:
         raise HTTPException(400, "Describe the system you want designed.")
     now = time.time()
-    _housekeep(conn, now)
+    housekeep(conn, now)
     try:
         rid = STORE.create_checked(conn, request.app.state.architect_config,
-                                   {"phase": "clarify", "description": text, "consent": True, "consent_at": now},
+                                   {"phase": "clarify", "description": text, "consent": True, "consent_at": now,
+                                    "approval": body.approval},
                                    "new", _ip_hash(request, conn), now)
     except LimitError as exc:
         raise HTTPException(exc.status, str(exc))
@@ -121,9 +122,9 @@ def start_run(request: Request, body: StartRun, conn=Depends(_db)):
 def answer(run_id: str, request: Request, body: Answers, conn=Depends(_db)):
     _guard(request)
     run = _run_or_404(conn, run_id)
-    if run["status"] != "waiting":
-        raise HTTPException(409, "This design is not waiting for answers.")
     r = run["result"] or {}
+    if run["status"] != "waiting" or r.get("kind") == "approval":
+        raise HTTPException(409, "This design is not waiting for answers.")
     try:
         profile, assumptions = clarify.apply_answers(r["profile"], r["known"], r["questions"], body.answers)
     except ValueError as exc:
@@ -136,6 +137,29 @@ def answer(run_id: str, request: Request, body: Answers, conn=Depends(_db)):
     return {"id": run_id}
 
 
+@router.post("/api/architect/runs/{run_id}/decision")
+def decide(run_id: str, request: Request, body: Decision, conn=Depends(_db)):
+    _guard(request)
+    housekeep(conn, time.time())                   # a draft that waited too long has ended, also when its page is still open
+    run = _run_or_404(conn, run_id)
+    r = run["result"] or {}
+    if run["status"] != "waiting" or r.get("kind") != "approval":
+        raise HTTPException(409, "This design is not waiting for a decision. Reload the page.")
+    if body.round != r["round"]:
+        raise HTTPException(409, "This is no longer the current draft. Reload the page.")
+    text = body.text.strip()
+    if body.action == "change":
+        if r["changes_left"] < 1:
+            raise HTTPException(409, "You have used both changes. Approve the draft or stop.")
+        if not text:
+            raise HTTPException(400, "Write what to change.")
+    decision = {"round": r["round"], "draft": r["draft"], "action": body.action, "text": text}
+    if not STORE.requeue(conn, run_id, {**run["input"], "decision": decision}):
+        raise HTTPException(409, "This design is not waiting for a decision. Reload the page.")
+    request.app.state.architect_runner.start(run_id)
+    return {"id": run_id}
+
+
 @router.post("/api/architect/runs/{run_id}/refine")
 def refine(run_id: str, request: Request, body: Refine, conn=Depends(_db)):
     _guard(request)
@@ -144,7 +168,7 @@ def refine(run_id: str, request: Request, body: Refine, conn=Depends(_db)):
     if run["status"] not in FINISHED or not r.get("blueprint"):
         raise HTTPException(409, "Only a finished design can be refined.")
     now = time.time()
-    _housekeep(conn, now)
+    housekeep(conn, now)
     inp = {"phase": "design", "consent": run["input"].get("consent") is True, "title": r["brief"]["title"],
            "use_case": r["brief"]["use_case"], "profile": r["brief"]["profile"], "assumptions": r.get("assumptions") or [],
            "previous": r["blueprint"], "instruction": body.instruction.strip(), "parent": run_id}
@@ -194,11 +218,13 @@ def download_json(run_id: str, conn=Depends(_db)):
 @router.get("/architect/r/{run_id}", response_class=HTMLResponse)
 def run_page(run_id: str, request: Request, conn=Depends(_db)):
     from web.app import render as page
-    _housekeep(conn, time.time())
+    housekeep(conn, time.time())
     run = _run_or_404(conn, run_id)
     log = STORE.events(conn, run_id)
     message = next((e["payload"].get("text") for e in reversed(log) if e["type"] == "error"), "This design stopped.")
-    response = page(request, "blueprints_architect_run.html", run=run, steps=STEPS, events=log, message=message,
+    steps = [*STEPS[:-2], APPROVE_STEP, *STEPS[-2:]] if run["input"].get("approval") else STEPS
+    response = page(request, "blueprints_architect_run.html", run=run, steps=steps, events=log, message=message,
+                    resumed=any(e["type"] == "resumed" for e in log),
                     run_cap=request.app.state.architect_config.run_usd,
                     view=render.view(run["result"]) if run["status"] in FINISHED else None)
     response.headers.update(PRIVATE)

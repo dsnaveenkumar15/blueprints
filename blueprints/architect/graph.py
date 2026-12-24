@@ -1,14 +1,18 @@
 # blueprints/architect/graph.py
 """The architect's design graph (spec §3 steps 3-12, lean form) on LangGraph: decide, ground, draft one design, model
 capacity, write the decision record, check and fix until the linter and the consistency checks are clean, then one
-paid review that also attacks the design. Code nodes compute; model nodes go through the gateway. Every node reports
-to `emit`, which powers the live trace. A model step that fails or runs out of budget ends the run "Not ready" with
-the reason; it never crashes the run."""
+paid review that also attacks the design. A visitor who asked to see the draft approves, changes or stops it between
+the last clean check and that review: the graph pauses there and continues from its checkpoint. Code nodes compute;
+model nodes go through the gateway. Every node reports to `emit`, which powers the live trace. A model step that fails
+or runs out of budget ends the run "Not ready" with the reason; it never crashes the run."""
+import hashlib
+import json
 import time
 from dataclasses import dataclass, field
 from typing import Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 
 from blueprints.architect import alternatives, candidates, consistency, coverage, fix, record, review
 from blueprints.architect.capacity import capacity
@@ -17,13 +21,16 @@ from blueprints.architect.llm import StepFailed
 from blueprints.cost import estimate
 from blueprints.decision import decide
 from blueprints.diagram import to_mermaid
+from core.agent import tracing
 from core.agent.gateway import BudgetExceeded
 
+GRAPH_VERSION = 1           # raise it whenever a node or a state field changes: checkpoints of another version are not used
 MAX_FIX_ROUNDS = 4
 MAX_REVIEW_ROUNDS = 3
 MAX_COVERAGE_ROUNDS = 2     # the times a missing must-have is sent to the fix step; after that it is listed as not shown
+MAX_CHANGES = 2             # the changes a visitor may ask for while approving the draft
 STEP_ERRORS = (BudgetExceeded, RuntimeError, StepFailed)
-NODES = ("musthaves", "decide", "ground", "candidates", "capacity", "record", "check", "fix", "review", "finish")
+NODES = ("musthaves", "decide", "ground", "candidates", "capacity", "record", "check", "fix", "approve", "change", "review", "finish")
 
 
 class State(TypedDict, total=False):
@@ -51,6 +58,11 @@ class State(TypedDict, total=False):
     best: dict | None
     best_pass: dict | None
     note: str
+    ask_approval: bool
+    approved: bool
+    changes: int
+    change_text: str | None
+    change_note: str
     result: dict
 
 
@@ -78,7 +90,8 @@ def _timed(ctx: Context, name: str, fn):
     def node(state: State) -> dict:
         ctx.emit("node", {"name": name, "status": "start"})
         t = time.monotonic()
-        out = fn(state)
+        with tracing.node(name):
+            out = fn(state)
         ctx.emit("node", {"name": name, "status": "end", "ms": int((time.monotonic() - t) * 1000)})
         return out
     return node
@@ -91,7 +104,22 @@ def _safe(fn, *args, default=None):
         return default
 
 
-def build_graph(ctx: Context):
+def pause(state: dict) -> dict:
+    """What the visitor decides on: plain data for the waiting page. `round` and `draft` (a fingerprint of the design)
+    tie a decision to exactly this draft, so an old one can never be applied to another."""
+    body, cap = state["body"], state["capacity"]
+    changes = state.get("changes", 0)
+    return {"kind": "approval", "version": GRAPH_VERSION, "round": changes + 1, "changes_left": MAX_CHANGES - changes,
+            "draft": hashlib.sha256(json.dumps([body, state.get("record")], sort_keys=True).encode()).hexdigest()[:16],
+            "title": body["title"], "summary": body["summary"], "topology": body["topology"],
+            "components": [{"id": c["id"], "kind": c["kind"], "role": c["role"], "uses": c.get("model") or c.get("tool_ref") or ""}
+                           for c in body["components"]],
+            "monthly_usd": cap["scales"][0]["monthly_usd"], "budget_usd_month": body["profile"]["budget_usd_month"],
+            "latency_s": cap["latency_s"], "latency_target_s": cap["latency_target_s"],
+            "uncovered": state.get("uncovered") or [], "notice": state.get("change_note") or ""}
+
+
+def build_graph(ctx: Context, checkpointer=None):
     gw = ctx.gateway
 
     def musthaves_node(state):
@@ -174,6 +202,34 @@ def build_graph(ctx: Context):
         ctx.emit("info", {"text": f"Fix round {state['fix_rounds'] + 1}: addressed {len(state['problems'])} problem(s)"})
         return {"body": body, "record": rec, "fix_rounds": state["fix_rounds"] + 1}
 
+    def approve_node(state):
+        decision = interrupt(pause(state))          # LangGraph runs this node again on resume: nothing before this line may act
+        ctx.emit("node", {"name": "approve", "status": "end"})
+        if decision["action"] == "approve":
+            ctx.emit("info", {"text": "You approved the draft. The final review starts."})
+            return {"approved": True}
+        if decision["action"] == "stop":
+            return {"note": "you stopped at the draft, before the final review"}
+        return {"change_text": decision["text"]}
+
+    def change_node(state):
+        out = {"changes": state.get("changes", 0) + 1, "change_text": None, "fix_rounds": 0}
+        wish = [{"path": "design", "problem": f"The visitor asks for this change: {state['change_text']}",
+                 "fix": "make this one change and keep every other part of the design"}]
+        try:
+            body, rec = fix.run(gw, state["body"], state.get("record"), wish, state["brief"], state["body"]["topology"],
+                                state["grounding"]["limits"], state.get("requirements"))
+        except BudgetExceeded as exc:
+            return {**out, "note": _reason(exc)}
+        except STEP_ERRORS as exc:
+            ctx.emit("info", {"text": f"Your change could not be made ({_reason(exc)}). The earlier draft is kept."})
+            return {**out, "change_note": "Your last change could not be made, so this is the earlier draft."}
+        if (body, rec) == (state["body"], state.get("record")):
+            ctx.emit("info", {"text": "Your change altered nothing in the draft."})
+            return {**out, "change_note": "Your last change altered nothing in the draft."}
+        ctx.emit("info", {"text": "The draft was reworked for your change. It is checked again."})
+        return {**out, "body": body, "record": rec, "change_note": "This draft was reworked for your last change. Check it before you approve."}
+
     def review_node(state):
         try:
             r = review.run(gw, state["body"], state["record"], state["capacity"], state.get("assumptions") or [])
@@ -238,12 +294,19 @@ def build_graph(ctx: Context):
         if state["problems"]:
             return "fix" if state["fix_rounds"] < MAX_FIX_ROUNDS else "finish"
         r = state.get("review")
+        if r is None and state.get("ask_approval") and not state.get("approved"):
+            return "approve"
         if r is None or (not r["clean"] and state["review_rounds"] < MAX_REVIEW_ROUNDS):
             return "review"
         return "finish"
 
     def after_fix(state):
         return "finish" if state.get("note") else "check"
+
+    def after_approve(state):
+        if state.get("note"):
+            return "finish"
+        return "review" if state.get("approved") else "change"
 
     def after_review(state):
         if state.get("note"):
@@ -255,8 +318,9 @@ def build_graph(ctx: Context):
     g = StateGraph(State)
     for name, fn in (("musthaves", musthaves_node), ("decide", decide_node), ("ground", ground_node), ("candidates", candidates_node),
                      ("capacity", capacity_node), ("record", record_node), ("check", check_node), ("fix", fix_node),
-                     ("review", review_node), ("finish", finish_node)):
+                     ("change", change_node), ("review", review_node), ("finish", finish_node)):
         g.add_node(name, _timed(ctx, name, fn))
+    g.add_node("approve", approve_node)             # not timed: it runs twice, and the log would show its start twice
     g.add_edge(START, "musthaves")
     g.add_edge("musthaves", "decide")
     g.add_edge("decide", "ground")
@@ -264,12 +328,25 @@ def build_graph(ctx: Context):
     g.add_conditional_edges("candidates", after_candidates, ["capacity", "finish"])
     g.add_edge("capacity", "record")
     g.add_conditional_edges("record", after_record, ["check", "finish"])
-    g.add_conditional_edges("check", after_check, ["fix", "review", "finish"])
+    g.add_conditional_edges("check", after_check, ["fix", "approve", "review", "finish"])
+    g.add_conditional_edges("approve", after_approve, ["change", "review", "finish"])
+    g.add_conditional_edges("change", after_fix, ["check", "finish"])
     g.add_conditional_edges("fix", after_fix, ["check", "finish"])
     g.add_conditional_edges("review", after_review, ["fix", "finish"])
     g.add_edge("finish", END)
-    return g.compile()
+    return g.compile(checkpointer=checkpointer)
 
 
-def run_design(ctx: Context, inputs: dict) -> dict:
-    return build_graph(ctx).invoke(dict(inputs), {"recursion_limit": 150})["result"]
+def advance(app, given, thread: str = "") -> dict:
+    """Run the graph until it ends or pauses: the result, or the pause (kind "approval"). With a thread every step is
+    saved before the next one starts, so a crash repeats at most the step it hit."""
+    config, extra = {"recursion_limit": 150}, {}
+    if thread:
+        config["configurable"], extra = {"thread_id": thread}, {"durability": "sync"}
+    out = app.invoke(given, config, **extra)
+    paused = out.get("__interrupt__")                # a pause is returned, not raised
+    return paused[0].value if paused else out["result"]
+
+
+def run_design(ctx: Context, inputs: dict, saver=None, thread: str = "") -> dict:
+    return advance(build_graph(ctx, saver), dict(inputs), thread)

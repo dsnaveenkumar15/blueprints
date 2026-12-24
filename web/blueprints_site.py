@@ -4,6 +4,7 @@ import re
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from blueprints import samples
 from web.published import PublishedData
 
 ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
@@ -115,7 +116,7 @@ def cost_data(cost: dict) -> dict:
 @router.get("/finder", response_class=HTMLResponse)
 def finder_page(request: Request):
     from web.app import render
-    return render(request, "blueprints_finder.html")
+    return render(request, "blueprints_finder.html", samples=[{k: s[k] for k in ("label", "text", "profile", "expect")} for s in samples.FINDER])
 
 
 STARTER_FILES = {"app.py": "app", "requirements.txt": "requirements", "README.md": "readme"}
@@ -164,12 +165,14 @@ def compare_page(request: Request):
     data = request.app.state.blueprints_data
     ids = {k: request.query_params.get(k, "") for k in ("a", "b")}
     rows = data.index()["blueprints"]
+    published = {r["id"] for r in rows}
+    ready = [s for s in samples.COMPARE if {s["a"], s["b"]} <= published]
     if not ids["a"] or not ids["b"]:
-        return render(request, "blueprints_compare.html", pair=None, rows=rows, ids=ids)
+        return render(request, "blueprints_compare.html", pair=None, rows=rows, ids=ids, samples=ready)
     a, b = data.entry(ids["a"]), data.entry(ids["b"])
     if a is None or b is None:
         raise HTTPException(404)
-    return render(request, "blueprints_compare.html", pair=(a, b), table=compare_rows(a, b), rows=rows, ids=ids)
+    return render(request, "blueprints_compare.html", pair=(a, b), table=compare_rows(a, b), rows=rows, ids=ids, samples=ready)
 
 
 @router.get("/custom")

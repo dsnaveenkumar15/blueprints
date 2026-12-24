@@ -107,7 +107,7 @@ def test_finder_page_has_the_form_fields_and_the_script(settings):
     for name in ("latency", "volume_per_day", "risk", "data_sensitivity", "autonomy", "budget_usd_month", "capabilities",
                  "open_ended", "task_kinds", "parallelizable", "knowledge", "quality_critical"):
         assert f'name="{name}"' in html, name
-    assert '<script src="/static/blueprints-finder.js"></script>' in html and 'id="describe"' in html
+    assert '<script src="/static/blueprints-finder.js?v=2"></script>' in html and 'id="describe"' in html
     assert client(settings).get("/static/blueprints-finder.js").status_code == 200
 
 

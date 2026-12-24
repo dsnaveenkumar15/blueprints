@@ -2,9 +2,16 @@
 {% block title %}Compare · {{ meta.name }}{% endblock %}
 {% block content %}
 <h1>Compare</h1>
+{% if samples %}
+<div class="samples">
+  <p><b>Try a ready comparison.</b></p>
+  <p class="sample-row">{% for s in samples %}<a class="chip" href="/compare?a={{ s.a }}&amp;b={{ s.b }}"{% if ids.a == s.a and ids.b == s.b %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</p>
+  {% for s in samples if ids.a == s.a and ids.b == s.b %}<p class="sample-note">{{ s.expect }}</p>{% endfor %}
+</div>
+{% endif %}
 <form class="filters" method="get" action="/compare">
   <label>First <select name="a">{% for b in rows %}<option value="{{ b.id }}"{% if ids.a == b.id %} selected{% endif %}>{{ b.title }}</option>{% endfor %}</select></label>
-  <label>Second <select name="b">{% for b in rows %}<option value="{{ b.id }}"{% if ids.b == b.id %} selected{% endif %}>{{ b.title }}</option>{% endfor %}</select></label>
+  <label>Second <select name="b">{% for b in rows %}<option value="{{ b.id }}"{% if ids.b == b.id or (not ids.b and loop.index == 2) %} selected{% endif %}>{{ b.title }}</option>{% endfor %}</select></label>
   <button>Compare</button>
 </form>
 {% if pair %}

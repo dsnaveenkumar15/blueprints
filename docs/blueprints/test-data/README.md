@@ -2,6 +2,9 @@
 
 Open https://blueprints.naveenlabs.tech. Results below are what the live site gave on 2026-12-16.
 
+The same inputs are buttons in the pages ("Try a sample"; built 2026-12-24, not deployed yet). They live in
+`blueprints/samples.py`, and `tests/test_blueprints_samples.py` checks that they match this guide.
+
 ## Find a design (free; fixed rules choose the topology, a small local model only writes the notes)
 
 Open `/finder`, fill the form with these values and press "Find a blueprint". The description box is optional; "Pre-fill the form" uses the small local model to fill the other fields from it.

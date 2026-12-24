@@ -14,6 +14,35 @@
     </div>
   </div>
   <noscript><p class="notice">Turn on JavaScript to watch the design live, or reload this page in a few minutes.</p></noscript>
+{% elif run.status == "waiting" and res.kind == "approval" %}
+  <p class="arch-badge arch-badge-wait">Waiting for your decision</p>
+  <h1>{{ res.title }}</h1>
+  <p>{{ res.summary }}</p>
+  {% if res.notice %}<p class="notice">{{ res.notice }}</p>{% endif %}
+  <dl class="arch-facts">
+    <div><dt>Topology</dt><dd>{{ res.topology }}</dd></div>
+    <div><dt>Monthly cost</dt><dd>{% if res.monthly_usd is not none %}${{ "{:,.2f}".format(res.monthly_usd) }}{% else %}Not priced{% endif %}</dd><dd class="muted">budget ${{ "{:,}".format(res.budget_usd_month) }}</dd></div>
+    <div><dt>Latency</dt><dd>{{ res.latency_s }} s</dd><dd class="muted">target {{ res.latency_target_s }} s or less</dd></div>
+    <div><dt>Components</dt><dd>{{ res.components | length }}</dd></div>
+  </dl>
+  <p class="muted">This draft passed the linter and the consistency checks. Code computed the cost and the latency. The final review has not run yet.</p>
+  {% if res.uncovered %}<div class="notice"><b>Not shown in the design:</b><ul>{% for u in res.uncovered %}<li>{{ u }}</li>{% endfor %}</ul></div>{% endif %}
+  <h2>Components</h2>
+  <table><tr><th>id</th><th>kind</th><th>role</th><th>model / tool</th></tr>{% for c in res.components %}<tr><td class="mono">{{ c.id }}</td><td class="mono">{{ c.kind }}</td><td>{{ c.role }}</td><td class="mono">{{ c.uses | model_label }}</td></tr>{% endfor %}</table>
+  <section id="arch-decide" class="arch-decide" data-round="{{ res.round }}" aria-labelledby="decide-title">
+    <h2 id="decide-title">Your decision</h2>
+    <p><button type="button" data-action="approve">Approve and run the final review</button> <button type="button" data-action="stop" class="btn-quiet">Stop here</button></p>
+    {% if res.changes_left > 0 %}
+    <form id="arch-change" class="arch-refine">
+      <label for="arch-change-text"><b>Or ask for one change</b> <span class="muted">({{ res.changes_left }} left)</span></label>
+      <input type="text" id="arch-change-text" maxlength="300" required placeholder="for example: log every refund with the name of the approver">
+      <button type="submit" class="btn-quiet">Change the draft</button>
+    </form>
+    <p class="muted">A change keeps the topology and your requirements. The draft is checked again, then you decide again.</p>
+    {% else %}<p class="muted">You have used both changes. Approve the draft or stop.</p>{% endif %}
+    <p id="arch-error" class="notice" role="alert" hidden></p>
+    <p class="muted">The draft waits 30 minutes. It is saved: you can close this page and come back to its link, even if the server restarts.</p>
+  </section>
 {% elif run.status == "waiting" %}
   <h1>A few questions first</h1>
   <p class="muted">Each answer changes the design. The suggested answers are selected; change any that are wrong.</p>
@@ -34,6 +63,7 @@
     <p>{{ res.reason }}</p>
     {% if b.summary %}<p>{{ b.summary }}</p>{% endif %}
     <p class="mono">{% if view.monthly is not none %}${{ "{:,.2f}".format(view.monthly) }} / month · ${{ "%.4f"|format(view.per_request) }} per request{% else %}Not priced{% endif %} · this design cost ${{ "%.4f"|format(run.cost_usd) }} to make</p>
+    {% if resumed %}<p class="arch-resumed">The server restarted during this run. The run continued from its last finished step.</p>{% endif %}
     {% if run.status == "passed" %}<p><a class="btn" href="/architect/r/{{ run.id }}.md">Download Markdown</a> <a class="btn btn-quiet" href="/architect/r/{{ run.id }}.json">Download JSON</a></p>{% endif %}
   </section>
   {% if b %}
@@ -105,7 +135,7 @@
   {% endif %}
   <form id="arch-refine" class="arch-refine">
     <label for="arch-instruction"><b>Refine this design</b></label>
-    <input id="arch-instruction" maxlength="300" required placeholder="for example: budget $300 a month, or never act without approval">
+    <input type="text" id="arch-instruction" maxlength="300" required placeholder="for example: budget $300 a month, or never act without approval">
     <button type="submit">Refine</button>
     <p id="arch-error" class="notice" role="alert" hidden></p>
   </form>
@@ -115,5 +145,5 @@
   <p><a href="/architect">Start a new design</a></p>
 {% endif %}
 </div>
-<script src="/static/blueprints-architect.js"></script>
+<script src="/static/blueprints-architect.js?v=2"></script>
 {% endblock %}

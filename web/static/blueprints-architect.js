@@ -1,4 +1,4 @@
-/* Architect pages: start a design, follow it live, answer the questions, refine. Loaded from a file (the CSP forbids
+/* Architect pages: start a design, follow it live, answer the questions, decide on the draft, refine. Loaded from a file (the CSP forbids
    inline script); every visitor-visible string is set with textContent. */
 (function () {
   "use strict";
@@ -28,13 +28,19 @@
     var update = function () { count.textContent = String(text.value.length); };
     text.addEventListener("input", update);
     document.querySelectorAll(".arch-example").forEach(function (b) {
-      b.addEventListener("click", function () { text.value = b.getAttribute("data-text"); update(); text.focus(); });
+      b.addEventListener("click", function () {
+        text.value = b.getAttribute("data-text");
+        update();
+        document.getElementById("arch-expect").textContent = b.getAttribute("data-expect") +
+          " Tick the first box and press Design it to start. A run takes about 8 to 12 minutes.";
+      });
     });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var button = form.querySelector("button[type=submit]");
       button.disabled = true;
-      post("/api/architect/runs", { description: text.value, consent: document.getElementById("arch-consent").checked })
+      post("/api/architect/runs", { description: text.value, consent: document.getElementById("arch-consent").checked,
+                                     approval: document.getElementById("arch-approval").checked })
         .then(function (d) { location.href = "/architect/r/" + d.id; })
         .catch(function (err) { button.disabled = false; fail(err); });
     });
@@ -62,6 +68,28 @@
     document.getElementById("arch-skip").addEventListener("click", function () { send({}); });
   }
 
+  var approval = document.getElementById("arch-decide");
+  if (approval) {
+    var controls = approval.querySelectorAll("button, input");
+    var decide = function (action, wish) {
+      controls.forEach(function (c) { c.disabled = true; });
+      post("/api/architect/runs/" + id + "/decision",
+           { round: parseInt(approval.getAttribute("data-round"), 10), action: action, text: wish || "" })
+        .then(function () { location.reload(); })
+        .catch(function (err) { controls.forEach(function (c) { c.disabled = false; }); fail(err); });
+    };
+    approval.querySelectorAll("[data-action]").forEach(function (b) {
+      b.addEventListener("click", function () { decide(b.getAttribute("data-action")); });
+    });
+    var change = document.getElementById("arch-change");
+    if (change) {
+      change.addEventListener("submit", function (e) {
+        e.preventDefault();
+        decide("change", document.getElementById("arch-change-text").value);
+      });
+    }
+  }
+
   var refine = document.getElementById("arch-refine");
   if (refine) {
     refine.addEventListener("submit", function (e) {
@@ -78,9 +106,10 @@
   var totals = document.getElementById("arch-totals");
   var free = 0;
 
-  function line(text) {
+  function line(text, cls) {
     var li = document.createElement("li");
     li.textContent = text;
+    if (cls) { li.className = cls; }
     log.appendChild(li);
     log.scrollTop = log.scrollHeight;
   }
@@ -98,9 +127,12 @@
     }
   }
 
-  var source = new EventSource("/api/architect/runs/" + id + "/events");
-  source.onmessage = function (m) {
+  var last = 0, retries = 0;
+
+  function show(m) {
     var e = JSON.parse(m.data), p = e.payload || {};
+    last = m.lastEventId;
+    retries = 0;
     if (e.type === "node") { step(p.name, p.status); if (p.status === "start") { line("> " + p.name); } }
     else if (e.type === "usage") {
       if (p.free) { free += 1; }
@@ -108,6 +140,7 @@
         " · free calls " + free + " · " + p.total_tokens + " tokens";
       line("  " + p.model + (p.free ? " (free)" : "") + " · " + p.tokens + " tokens · $" + Number(p.usd).toFixed(4));
     }
+    else if (e.type === "resumed") { line(p.text, "is-note"); }
     else if (e.type === "info" || e.type === "error") { line("  " + p.text); }
     else if (e.type === "candidate") {
       line("  candidate " + p.topology + ": " + p.status + (p.monthly_usd ? " · $" + Math.round(p.monthly_usd) + "/month" : ""));
@@ -116,6 +149,20 @@
     else if (e.type === "redteam") { line("  red team: " + p.findings + " finding(s), " + p.significant + " to fix"); }
     else if (e.type === "review") { line("  review round " + p.round + ": " + (p.passed ? "passed" : "not yet") + " (" + p.attacks + " attack(s) found)"); }
     else if (e.type === "result") { line("  " + p.reason); }
-  };
-  source.addEventListener("end", function () { source.close(); location.reload(); });
+  }
+
+  /* The browser reconnects by itself after a dropped connection, but gives up when the proxy answers with an error page
+     while the server restarts. Then a new stream continues after the last event shown. */
+  function follow() {
+    var source = new EventSource("/api/architect/runs/" + id + "/events?after=" + last);
+    source.onmessage = show;
+    source.addEventListener("end", function () { source.close(); location.reload(); });
+    source.onerror = function () {
+      if (source.readyState !== 2) { return; }
+      retries += 1;
+      if (retries > 60) { line("The connection was lost. Reload this page to continue.", "is-note"); return; }
+      setTimeout(follow, 3000);
+    };
+  }
+  follow();
 })();

@@ -1,13 +1,15 @@
 # blueprints/architect/runs.py
 """Architect runs: the shared run store under the 'architect' prefix (kept 7 days; a waiting run holds its visitor),
-the two phases (clarify, then design) and a gateway per run with its budgets. Free models are used only after the
+the two phases (clarify, then design), a gateway per run with its budgets, and what happens to runs a restart cut off
+(they continue from their last saved step). Free models are used only after the
 visitor's consent and below the day's free-call cap; the paid spend of both phases counts toward one run budget."""
+import json
 import os
 import threading
 import time
 
-from blueprints.architect import candidates, clarify
-from blueprints.architect.graph import STEP_ERRORS, Context, run_design
+from blueprints.architect import candidates, checkpoints, clarify
+from blueprints.architect.graph import GRAPH_VERSION, STEP_ERRORS, Context, run_design
 from blueprints.architect.llm import StepFailed
 from core.agent.config import AgentConfig, load_agent_config
 from core.agent.gateway import Budget, BudgetExceeded, Gateway
@@ -15,6 +17,7 @@ from core.agent.runs import LimitError, RunStore  # noqa: F401
 
 KEEP_DAYS = 7
 WAIT_SECONDS = 1800
+UPDATED = "The app was updated while this design waited. Please start again."
 MESSAGES = {"off": "The architect is switched off right now. Try again later.",
             "budget": "Today's design budget is used up. Designs resume at 00:00 UTC.",
             "one": "You already have a design in progress: one at a time.",
@@ -70,19 +73,18 @@ def error_text(exc: Exception) -> str:
     return "The design failed. Please try again later."
 
 
-def design(gw, emit, inp: dict, src: dict) -> tuple[str, dict]:
+def design(ctx: Context, inp: dict, saver=None, thread: str = "") -> dict:
+    """The design phase from its beginning."""
     profile = inp["profile"]
     if inp.get("instruction"):
         try:
-            profile = clarify.reprofile(gw, profile, inp["instruction"])
+            profile = clarify.reprofile(ctx.gateway, profile, inp["instruction"])
         except STEP_ERRORS:
-            emit("info", {"text": "Kept the requirements as they were: the instruction could not be applied to them"})
-    ctx = Context(gateway=gw, emit=emit, lint_context=src["lint_context"], pricing=src["pricing"],
-                  index_rows=src["index_rows"], entry_for=src["entry_for"], patterns=src["patterns"])
-    result = run_design(ctx, {"brief": candidates.brief(inp["title"], inp["use_case"], profile),
-                              "assumptions": inp.get("assumptions") or [], "previous": inp.get("previous"),
-                              "instruction": inp.get("instruction"), "requirements": inp.get("description")})
-    return result["verdict"], result
+            ctx.emit("info", {"text": "Kept the requirements as they were: the instruction could not be applied to them"})
+    return run_design(ctx, {"brief": candidates.brief(inp["title"], inp["use_case"], profile),
+                            "assumptions": inp.get("assumptions") or [], "previous": inp.get("previous"),
+                            "instruction": inp.get("instruction"), "requirements": inp.get("description"),
+                            "ask_approval": inp.get("approval") is True}, saver, thread)
 
 
 def make_work(get_config, get_factory, get_sources):
@@ -92,14 +94,49 @@ def make_work(get_config, get_factory, get_sources):
         inp = dict(run["input"])
         gw = make_gateway(cfg, conn, run_id, emit, get_factory(cfg), inp.get("consent") is True,
                           spent=(run["cost_usd"], run["tokens"]))
-        if inp.get("phase") == "clarify":
-            emit("node", {"name": "clarify", "status": "start"})
-            c = clarify.clarify(gw, inp["description"])
-            emit("node", {"name": "clarify", "status": "end"})
-            if c["questions"]:
-                emit("questions", {"count": len(c["questions"])})
-                return "waiting", c
-            profile, assumptions = clarify.apply_answers(c["profile"], c["known"], [], {})
-            inp.update(phase="design", title=c["title"], use_case=c["use_case"], profile=profile, assumptions=assumptions)
-        return design(gw, emit, inp, get_sources())
+        src = get_sources()
+        ctx = Context(gateway=gw, emit=emit, lint_context=src["lint_context"], pricing=src["pricing"],
+                      index_rows=src["index_rows"], entry_for=src["entry_for"], patterns=src["patterns"])
+        thread = checkpoints.thread_id(run_id)
+        with checkpoints.open_saver(conn) as saver:
+            out = checkpoints.resume(ctx, saver, thread, inp.get("decision"))     # first: a saved design never pays for clarify again
+            if out is None:
+                if inp.get("phase") == "clarify":
+                    emit("node", {"name": "clarify", "status": "start"})
+                    c = clarify.clarify(gw, inp["description"])
+                    emit("node", {"name": "clarify", "status": "end"})
+                    if c["questions"]:
+                        emit("questions", {"count": len(c["questions"])})
+                        return "waiting", c
+                    profile, assumptions = clarify.apply_answers(c["profile"], c["known"], [], {})
+                    inp.update(phase="design", title=c["title"], use_case=c["use_case"], profile=profile, assumptions=assumptions)
+                out = design(ctx, inp, saver, thread)
+        if out.get("kind") == "approval":
+            emit("info", {"text": "The draft passed every check. It waits for your decision."})
+            return "waiting", out
+        return out["verdict"], out
     return work
+
+
+def housekeep(conn, now: float) -> None:
+    STORE.expire(conn, now)
+    STORE.expire_waiting(conn, now, WAIT_SECONDS)
+    checkpoints.cleanup(conn, STORE.p)
+
+
+def recover(conn, cfg: AgentConfig, now: float) -> list[str]:
+    """At startup: put the runs the restart cut off back in the queue and return them for the caller to start; end the
+    ones that may not continue, and the drafts that waited while the graph changed. Other waiting runs keep waiting."""
+    for r in conn.execute(f"SELECT id, result FROM {STORE.p}_runs WHERE status='waiting'").fetchall():
+        paused = json.loads(r["result"] or "{}")
+        if paused.get("kind") == "approval" and paused["version"] != GRAPH_VERSION:
+            STORE.add_event(conn, r["id"], "error", {"text": UPDATED}, now)
+            STORE.finish(conn, r["id"], STORE.interrupted, None, "the graph changed while the draft waited", now)
+    ids = STORE.resumable(conn, now)
+    if ids and not STORE.accepting(conn, cfg, now):
+        ids = []
+    STORE.interrupt_running(conn, now, keep=ids)
+    for run_id in ids:
+        STORE.resume(conn, run_id, now)
+    housekeep(conn, now)
+    return ids

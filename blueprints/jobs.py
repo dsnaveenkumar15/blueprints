@@ -59,8 +59,7 @@ def build_job_types(conn, backend=None, use_llm: bool = True, data_root=None, br
     def expire_architect(job, out):
         from blueprints.architect import runs as architect_runs      # imported here so the worker needs the agent stack only for this job
         architect_runs.STORE.ensure_schema(conn)
-        architect_runs.STORE.expire(conn, clock())
-        architect_runs.STORE.expire_waiting(conn, clock(), architect_runs.WAIT_SECONDS)
+        architect_runs.housekeep(conn, clock())
         return {"expired": True}
 
     return {

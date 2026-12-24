@@ -47,6 +47,18 @@
     }
   }
 
+  const note = document.getElementById("sample-note");
+  document.querySelectorAll(".finder-sample").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const sample = JSON.parse(button.getAttribute("data-sample"));
+      describe.elements.text.value = sample.text;
+      fill(sample.profile);
+      out.replaceChildren();                       // an earlier answer does not belong to these fields
+      document.getElementById("describe-status").textContent = "";
+      note.textContent = sample.expect + " Now press Find a blueprint.";
+    });
+  });
+
   function render(data) {
     out.replaceChildren();
     out.append(el("h2", "Suggested topology: " + data.decision.topology));
