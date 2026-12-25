@@ -33,7 +33,7 @@ def test_the_four_seeds_lint_with_no_violations_at_all():
     for s in seeds:
         assert (LIBRARY / f"{s['id']}.json").exists()
         assert lint(s, models()) == {"ok": True, "errors": 0, "warnings": 0, "violations": []}, s["id"]
-        assert s["version"] == 1 and decide(s["profile"])["topology"] == s["topology"], s["id"]
+        assert s["version"] in (1, 2) and decide(s["profile"])["topology"] == s["topology"], s["id"]
 
 
 def test_seeds_cover_the_spec_examples_and_use_distinct_shapes():

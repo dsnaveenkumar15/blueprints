@@ -134,7 +134,7 @@ def test_a_design_cut_off_by_a_restart_is_finished_by_the_next_start(tmp_path, m
     app = start_app(tmp_path, monkeypatch, desk.model)
     assert wait_until_over(desk) == "passed" and desk.kinds().count("draft") == 1
     page = app.get(f"/architect/r/{desk.id}").text
-    assert "The run continued from its last finished step" in page and "Passed review" in page
+    assert "The run continued from its last finished step" in page and "Passed the review" in page
     assert desk.rows() == [0, 0]                                                        # opening the page cleaned the checkpoints
 
 

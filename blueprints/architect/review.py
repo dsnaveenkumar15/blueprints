@@ -48,8 +48,10 @@ def open_attack(a: dict) -> bool:
     return a["severity"] in SIGNIFICANT and not a.get("controlled")
 
 
-def run(gateway, body: dict, rec: dict, cap: dict, assumptions: list[str]) -> dict:
+def run(gateway, body: dict, rec: dict, cap: dict, assumptions: list[str], budget_gap: dict | None = None) -> dict:
     payload = {"blueprint": body, "record": rec, "capacity": cap, "assumptions": assumptions}
+    if budget_gap:
+        payload["budget_gap"] = budget_gap
     r = structured(gateway, "review", prompts.REVIEW_SYSTEM, payload, Review)
     scores = {a: getattr(r, a) for a in AREAS}
     findings, attacks = [f.model_dump() for f in r.findings], [a.model_dump() for a in r.attacks]

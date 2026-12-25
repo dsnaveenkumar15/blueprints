@@ -10,14 +10,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from blueprints import living, samples
+from blueprints import design_page, living, samples
 from blueprints.architect import clarify, render
 from blueprints.architect.runs import STORE, LimitError, housekeep
-from blueprints.cost import load_pricing
 from blueprints.patterns import load_patterns
 from core.agent.stream import follow, response as stream_response
 from core.db import connect
-from web.blueprints_site import blueprints_only
+from web.blueprints_site import blueprints_only, draw, pricing
 from web.security import client_ip, same_origin
 
 router = APIRouter(dependencies=[Depends(blueprints_only)])
@@ -29,9 +28,9 @@ STEPS = [("clarify", "Clarify"), ("musthaves", "Must-haves"), ("decide", "Decide
          ("capacity", "Capacity"), ("record", "Decision record"), ("check", "Check"), ("fix", "Fix"),
          ("review", "Red team and review"), ("finish", "Finish")]
 APPROVE_STEP = ("approve", "Your approval")          # shown only when the visitor asked to see the draft
-HOW = [("Describe it", "A few sentences about what the system should do. The agent asks only the questions that change the design."),
-       ("It designs and checks", "A design drafted from the published library, a capacity model, a decision record and runbook; the linter and consistency checks must come back clean."),
-       ("Red team and review", "An independent architect review that also attacks the design, and must score every area production-ready.")]
+HOW = [("Describe it", "A few sentences. The agent asks only questions that change the design."),
+       ("It designs", "It drafts the system, checks cost and load, and writes the decisions down. You can leave and come back to its link."),
+       ("It is checked", "Fixed rules and a second AI review test it. You always get a design; open points are listed. The site owner can read runs, and everything is deleted after 7 days.")]
 
 
 class StartRun(BaseModel):
@@ -56,10 +55,10 @@ class Refine(BaseModel):
 
 def sources(app) -> dict:
     s = app.state
-    pricing = load_pricing()
+    prices = pricing()
     return {"lint_context": {"trust_grades": living.grades_from_index(s.trust_index.index()),
-                             "frameworks": set(s.radar_packages.packages()), "models": set(pricing["models"])},
-            "pricing": pricing, "index_rows": s.blueprints_data.index()["blueprints"], "entry_for": s.blueprints_data.entry,
+                             "frameworks": set(s.radar_packages.packages()), "models": set(prices["models"])},
+            "pricing": prices, "index_rows": s.blueprints_data.index()["blueprints"], "entry_for": s.blueprints_data.entry,
             "patterns": load_patterns()}
 
 
@@ -91,9 +90,9 @@ def _run_or_404(conn, run_id: str) -> dict:
 @router.get("/architect", response_class=HTMLResponse)
 def architect_page(request: Request, conn=Depends(_db)):
     from web.app import render as page
-    cfg = request.app.state.architect_config
+    cfg = STORE.effective_config(conn, request.app.state.architect_config)     # with the limits set in the console
     available = cfg.enabled and STORE.is_enabled(conn) and STORE.day_spend(conn, time.time()) < cfg.daily_usd
-    return page(request, "blueprints_architect.html", available=available, examples=samples.DESIGN, how=HOW,
+    return page(request, "blueprints_ask.html", way="agent", available=available, samples=samples.SAMPLES, how=HOW, per_day=cfg.per_ip_day,
                 free_model=bool(cfg.public_models), finished=STORE.showcases(conn, "passed")[:1])
 
 
@@ -196,22 +195,22 @@ async def events(run_id: str, request: Request, after: int = 0):
     return stream_response(follow(db_path, STORE, run_id, last, STREAM_SECONDS))
 
 
-def _passed_result(conn, run_id: str) -> dict:
+def _finished_result(conn, run_id: str) -> dict:
     run = _run_or_404(conn, run_id)
-    if run["status"] != "passed":
+    if run["status"] not in FINISHED or not (run["result"] or {}).get("blueprint"):
         raise HTTPException(404)
     return run["result"]
 
 
 @router.get("/architect/r/{run_id}.md", response_class=PlainTextResponse)
 def download_markdown(run_id: str, conn=Depends(_db)):
-    return PlainTextResponse(render.markdown(_passed_result(conn, run_id)), media_type="text/markdown",
+    return PlainTextResponse(render.markdown(_finished_result(conn, run_id)), media_type="text/markdown",
                              headers={**PRIVATE, "Content-Disposition": f'attachment; filename="design-{run_id[:8]}.md"'})
 
 
 @router.get("/architect/r/{run_id}.json")
 def download_json(run_id: str, conn=Depends(_db)):
-    return JSONResponse(render.export(_passed_result(conn, run_id)),
+    return JSONResponse(render.export(_finished_result(conn, run_id)),
                         headers={**PRIVATE, "Content-Disposition": f'attachment; filename="design-{run_id[:8]}.json"'})
 
 
@@ -223,9 +222,14 @@ def run_page(run_id: str, request: Request, conn=Depends(_db)):
     log = STORE.events(conn, run_id)
     message = next((e["payload"].get("text") for e in reversed(log) if e["type"] == "error"), "This design stopped.")
     steps = [*STEPS[:-2], APPROVE_STEP, *STEPS[-2:]] if run["input"].get("approval") else STEPS
+    res = run["result"] or {}
+    done, body = run["status"] in FINISHED, res.get("blueprint")
     response = page(request, "blueprints_architect_run.html", run=run, steps=steps, events=log, message=message,
                     resumed=any(e["type"] == "resumed" for e in log),
-                    run_cap=request.app.state.architect_config.run_usd,
-                    view=render.view(run["result"]) if run["status"] in FINISHED else None)
+                    run_cap=STORE.effective_config(conn, request.app.state.architect_config).run_usd,
+                    view=render.view(res) if done else None, badge=render.badge(res) if done else "",
+                    points=render.open_points(res) if done and run["status"] != "passed" else [],
+                    design_page=draw(design_page.page, body, record=res.get("record")) if done and body else None,
+                    finished=[] if done else STORE.showcases(conn, "passed")[:1])
     response.headers.update(PRIVATE)
     return response

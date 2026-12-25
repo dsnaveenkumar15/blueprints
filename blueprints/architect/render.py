@@ -1,6 +1,8 @@
 # blueprints/architect/render.py
 """What a finished design looks like outside the graph: the run page's view model and the two downloads. Exports carry
 the design, never the visitor's own description."""
+from blueprints.architect import review as reviews
+
 AREA_LABELS = {"requirement_fit": "Requirement fit", "topology": "Topology choice", "failure_handling": "Failure handling",
                "security": "Security", "cost_and_scale": "Cost and scale", "evaluation": "Evaluation",
                "observability": "Observability", "rollout": "Rollout"}
@@ -14,6 +16,31 @@ def _cell(v) -> str:
 
 def _money(v) -> str:
     return "n/a" if v is None else f"${v:,.2f}"
+
+
+def open_points(result: dict) -> list[dict]:
+    """What is left to decide or repair, most important first: `text` and `fix`. Works on results stored before these fields existed."""
+    out, gap, review = [], result.get("budget_gap"), result.get("review")
+    if gap:
+        out.append({"text": f"It costs ${gap['monthly_usd']:,.0f} a month. Your budget is ${gap['budget_usd_month']:,}.",
+                    "fix": f"Raise the budget, send fewer requests, or make the step {gap['step']} smaller: it is {gap['step_share']:.0%} of the cost."})
+    if review:
+        out += [{"text": p["problem"][:1].upper() + p["problem"][1:], "fix": p["fix"]} for p in reviews.problems(review) if not (gap and p["path"] == "cost_and_scale")]
+    elif result.get("blueprint") and not result.get("fallback"):
+        out.append({"text": "The second AI review did not run.", "fix": "Start again later, or let an architect check the design."})
+        out += [{"text": p["problem"], "fix": p["fix"]} for p in (result.get("problems") or [])[:result.get("check_open") or 0]]
+    return out + [{"text": f"Not shown in the design: {u}", "fix": "Add it before you build."} for u in result.get("uncovered") or []]
+
+
+def badge(result: dict) -> str:
+    if result.get("verdict") == "passed":
+        return "Passed the review"
+    if result.get("fallback"):
+        return "Starting point from fixed rules"
+    if not result.get("review"):
+        return "Not reviewed"
+    n = len(open_points(result))
+    return f"Complete design, {n} open point{'s' if n != 1 else ''}"
 
 
 def view(result: dict) -> dict:
@@ -35,9 +62,9 @@ def _table(header: list[str], rows: list[list]) -> list[str]:
 def markdown(result: dict) -> str:
     b, rec, cap = result.get("blueprint") or {}, result.get("record") or {}, result.get("capacity") or {}
     cost = result.get("cost") or {}
-    out = [f"# {_cell(b.get('title') or 'Design')}", "",
-           f"**{'Passed review' if result.get('verdict') == 'passed' else 'Not ready'}.** {result.get('reason', '')}", "",
-           str(b.get("summary") or ""), "", f"Estimated cost: {_money(cost.get('monthly_usd'))} per month "
+    points = open_points(result)
+    out = [f"# {_cell(b.get('title') or 'Design')}", "", f"**{badge(result)}.** {result.get('reason', '')}", "",
+           str(b.get("summary") or ""), "", *(["## Open points", "", *[f"- {p['text']} {p['fix']}" for p in points], ""] if points else []), f"Estimated cost: {_money(cost.get('monthly_usd'))} per month "
            f"({_money(cost.get('per_request_usd'))} per request).", "", "## Requirements", ""]
     out += _table(["field", "value"], [[k, v] for k, v in (b.get("profile") or {}).items()])
     if result.get("assumptions"):

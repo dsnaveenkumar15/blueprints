@@ -3,8 +3,8 @@
   "title": "Customer support agent with approved refunds",
   "summary": "Routes support requests, answers from a policy knowledge base, and issues refunds only after a person approves.",
   "use_case": "customer support",
-  "version": 1,
-  "changelog": ["v1: seed"],
+  "version": 2,
+  "changelog": ["v1: seed", "v2: shorter answers, so the design meets its response time"],
   "profile": {"latency": "interactive", "volume_per_day": 5000, "risk": "high", "data_sensitivity": "pii", "autonomy": "act_with_approval", "budget_usd_month": 2000, "capabilities": ["read", "write"], "open_ended": false, "task_kinds": 3, "parallelizable": false, "knowledge": true, "quality_critical": false},
   "topology": "router",
   "patterns": ["routing", "rag", "hitl-approval"],
@@ -21,7 +21,7 @@
   ],
   "flow": [
     {"id": "classify", "component": "router-model", "input_tokens": 600, "output_tokens": 50, "calls": 1},
-    {"id": "answer", "component": "answer-model", "input_tokens": 2500, "output_tokens": 400, "calls": 1}
+    {"id": "answer", "component": "answer-model", "input_tokens": 2500, "output_tokens": 250, "calls": 1}
   ],
   "failure_modes": [
     {"id": "wrong-route", "description": "A refund request is routed to the plain-answer path and the customer is told it is done.", "component": "router-model", "mitigation": "refund-gate"},

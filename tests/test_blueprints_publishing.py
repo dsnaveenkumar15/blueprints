@@ -89,15 +89,16 @@ def test_the_newest_approved_version_wins(db, tmp_path):
 
 
 def test_methodology_documents_the_rules_the_sources_and_staleness(db, tmp_path):
-    publish_library(db, tmp_path, NOW, grades={}, packages={})
+    dated = 1_798_210_800.0                                                                                 # 2026-12-25, the day of the price table
+    publish_library(db, tmp_path, dated, grades={}, packages={})
     m = json.loads(release(tmp_path).read("methodology.json"))
     assert m["owasp"]["version"] == "2025" and m["owasp"]["items"]["LLM06"] == "Excessive Agency"
     assert "unmitigated-capability" in m["lint_rules"] and "interactive-latency" in m["decision_rules"]
-    assert m["pricing"]["as_of"] == "2026-10-01" and m["pricing"]["stale"] is False and m["pricing"]["source"].startswith("https://")
+    assert m["pricing"]["as_of"] == "2026-12-25" and m["pricing"]["stale"] is False and m["pricing"]["source"].startswith("https://")
     assert m["pricing"]["models"]["claude-haiku-4-5"] == {"label": "Claude Haiku 4.5", "input_per_mtok": 1.0, "output_per_mtok": 5.0}
     patterns = json.loads(release(tmp_path).read("patterns.json"))
     assert len(patterns) == 11 and all(p["status"] == "draft" for p in patterns)
-    assert publish_library(db, tmp_path, NOW + 90 * 86400, grades={}, packages={})["published"] is True      # pricing went stale
+    assert publish_library(db, tmp_path, dated + 90 * 86400, grades={}, packages={})["published"] is True    # pricing went stale
     assert json.loads(release(tmp_path).read("methodology.json"))["pricing"]["stale"] is True
 
 

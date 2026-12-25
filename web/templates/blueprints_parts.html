@@ -1,0 +1,34 @@
+{# The parts every design page shares: diagram, folds with their blocks, and the short facts. Data: blueprints/design_page.py. #}
+{% macro cell(v) %}{% if v is mapping %}{% if v.state is defined %}<span class="st {{ v.state }}">{{ v.label }}</span>{% elif v.yes is defined %}<span class="{{ "yes" if v.yes else "no" }}">{{ "Yes" if v.yes else "No" }}{{ "." if v.text }}</span>{% if v.text %} {{ v.text }}{% endif %}{% elif v.muted is defined %}<span class="muted">{{ v.muted }}</span>{% else %}{{ v.text }}<span class="muted">{{ v.note }}</span>{% endif %}{% else %}{{ v }}{% endif %}{% endmacro %}
+
+{% macro block(b) %}
+{% if b.table is defined %}<table><tr>{% for h in b.table.head %}<th>{{ h }}</th>{% endfor %}</tr>{% for r in b.table.rows %}<tr>{% for v in r %}<td>{{ cell(v) }}</td>{% endfor %}</tr>{% endfor %}</table>
+{% elif b.heading is defined %}<h4>{{ b.heading }}</h4>
+{% elif b.list is defined %}{% if b.ordered %}<ol>{% for i in b.list %}<li>{{ i }}</li>{% endfor %}</ol>{% else %}<ul>{% for i in b.list %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+{% elif b.links is defined %}<ul>{% for l in b.links %}<li><a href="{{ l.href }}">{{ l.text }}</a>{{ l.after }}</li>{% endfor %}</ul>
+{% elif b.small is defined %}<p class="src">{{ b.small }}</p>
+{% elif b.text is defined %}<p>{% if b.label %}<b>{{ b.label }}</b> {% endif %}{{ b.text }}</p>{% endif %}
+{% endmacro %}
+
+{% macro fold(title, sub="") %}<details class="fold"><summary>{{ title }}{% if sub %}<span>{{ sub }}</span>{% endif %}</summary><div class="in">{{ caller() }}</div></details>{% endmacro %}
+
+{% macro folds(items, more={}) %}{% for f in items %}{% call fold(f.title, f.sub) %}{% for b in f.blocks %}{{ block(b) }}{% endfor %}{{ more.get(f.key, "") }}{% endcall %}{% endfor %}{% endmacro %}
+
+{% macro arch(d) %}<figure class="arch canvas"><div class="scroll" tabindex="0" role="group" aria-label="Architecture diagram"><svg viewBox="0 0 {{ d.w }} {{ d.h }}" role="img" aria-label="{{ d.alt }}">
+{% for l in d.lines %}<path class="e" d="{{ l.path }}"/><path class="tip" d="{{ l.tip }}"/>{% endfor %}
+{% for b in d.boxes %}<g class="n {{ b.kind }}"><rect x="{{ b.x }}" y="{{ b.y }}" width="172" height="54" rx="11"/><text x="{{ b.x + 86 }}" y="{{ b.y + 24 }}">{{ b.name }}</text><text x="{{ b.x + 86 }}" y="{{ b.y + 41 }}">{{ b.note }}</text></g>{% endfor %}
+{% for s in d.strip %}<g class="s"><rect x="{{ s.x }}" y="{{ d.bottom }}" width="{{ d.each }}" height="30" rx="9"/><text x="{{ s.x + d.each / 2 }}" y="{{ d.bottom + 20 }}">{{ s.text }}</text></g>{% endfor %}
+{% for m in d.marks %}<g class="k"><circle cx="{{ m.x }}" cy="{{ m.y }}" r="10"/><text x="{{ m.x }}" y="{{ m.y + 4 }}">{{ m.n }}</text></g>{% endfor %}
+</svg></div><figcaption>Violet border: an AI model. Yellow: a person decides. The grey row serves every part.</figcaption></figure>{% endmacro %}
+
+{% macro facts(items, four=False) %}<dl class="facts{{ " four" if four }}">{% for f in items %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}{% if f.status %} <span class="st {{ f.status.state }}">{{ f.status.label }}</span>{% endif %}<small class="muted">{{ f.note }}</small></dd></div>{% endfor %}</dl>{% endmacro %}
+
+{# The whole design: diagram, steps, four facts, topics. `more` puts extra html into the topic with that key. #}
+{% macro design(p, more={}) %}
+{{ arch(p.diagram) }}
+<ol class="path">{% for s in p.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+{{ facts(p.four, True) }}
+{% for s in p.sections %}<h2 class="sect">{{ s.title }}{% if loop.first %} <button type="button" class="btn-quiet" data-open-all>Open all</button>{% endif %}</h2>
+<div class="folds">{{ folds(s.folds, more) }}</div>
+{% endfor %}
+{% endmacro %}

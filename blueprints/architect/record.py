@@ -3,7 +3,7 @@
 rollout, rollback, open risks and an on-call runbook; plus the cheaper variant, itself a blueprint the linter checks."""
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
 
 from blueprints.architect import prompts
 from blueprints.architect.candidates import pin
@@ -38,6 +38,46 @@ class RunbookItem(BaseModel):
     first_action: Line
 
 
+def _text(n: int):
+    """An optional short text: a wrong type becomes empty, because a missing note must never cost the whole record."""
+    return Annotated[str, BeforeValidator(lambda v: (v if len(v) <= n else v[:n - 1].rstrip() + "…") if isinstance(v, str) else "")]
+
+
+class Notes(BaseModel):
+    """What an architect adds beyond the structure: business, operations and delivery. Every field may stay empty."""
+    goal: _text(200) = ""
+    users: _text(200) = ""
+    value: _text(200) = ""
+    wrong: _text(200) = ""
+    avoid: _text(200) = ""
+    state: _text(200) = ""
+    blast: _text(200) = ""
+    final: _text(120) = ""
+    residency: _text(160) = ""
+    retention: _text(160) = ""
+    rules: _text(160) = ""
+    degraded: _text(200) = ""
+    rto: _text(120) = ""
+    rpo: _text(120) = ""
+    rerun: _text(160) = ""
+    drift: _text(160) = ""
+    effort: _text(120) = ""
+    team: _text(120) = ""
+    undo: _text(160) = ""
+    lockin: _text(160) = ""
+
+
+class Choice(BaseModel):
+    topic: _text(120) = ""
+    chosen: _text(200) = ""
+    instead: _text(200) = ""
+    why: _text(300) = ""
+
+
+def _dicts(n: int):
+    return BeforeValidator(lambda v: [x for x in v if isinstance(x, dict)][:n] if isinstance(v, list) else [])
+
+
 class Record(BaseModel):
     context: Annotated[str, clip(2500), Field(min_length=1)]
     decision: Annotated[str, clip(1800), Field(min_length=1)]
@@ -49,6 +89,8 @@ class Record(BaseModel):
     rollback: Annotated[str, clip(900), Field(min_length=1)]
     open_risks: Annotated[list[Risk], clip_list(8)] = Field(default_factory=list)
     runbook: Annotated[list[RunbookItem], clip_list(10)] = Field(min_length=1)
+    notes: Annotated[Notes, BeforeValidator(lambda v: v if isinstance(v, (dict, Notes)) else {})] = Field(default_factory=Notes)
+    decisions: Annotated[list[Choice], _dicts(5)] = Field(default_factory=list)
 
 
 class Variant(BaseModel):

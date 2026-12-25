@@ -3,8 +3,8 @@
   "title": "Documentation Q&A with cited answers",
   "summary": "Rewrites the question, retrieves documentation passages and answers only with citations to them.",
   "use_case": "developer documentation",
-  "version": 1,
-  "changelog": ["v1: seed"],
+  "version": 2,
+  "changelog": ["v1: seed", "v2: the answer step reads the best five passages, so the design meets its budget"],
   "profile": {"latency": "interactive", "volume_per_day": 20000, "risk": "low", "data_sensitivity": "internal", "autonomy": "suggest", "budget_usd_month": 3000, "capabilities": ["read"], "open_ended": false, "task_kinds": 1, "parallelizable": false, "knowledge": true, "quality_critical": false},
   "topology": "workflow",
   "patterns": ["prompt-chaining", "rag"],
@@ -19,7 +19,7 @@
   ],
   "flow": [
     {"id": "rewrite", "component": "rewrite-model", "input_tokens": 400, "output_tokens": 40, "calls": 1},
-    {"id": "answer", "component": "answer-model", "input_tokens": 3000, "output_tokens": 350, "calls": 1}
+    {"id": "answer", "component": "answer-model", "input_tokens": 2600, "output_tokens": 350, "calls": 1}
   ],
   "failure_modes": [
     {"id": "wrong-passages", "description": "Retrieval returns passages that do not contain the answer.", "component": "docs-index", "mitigation": "citations"},

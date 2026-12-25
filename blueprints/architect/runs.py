@@ -17,6 +17,7 @@ from core.agent.runs import LimitError, RunStore  # noqa: F401
 
 KEEP_DAYS = 7
 WAIT_SECONDS = 1800
+RETRY_WAIT_S = 3.0
 UPDATED = "The app was updated while this design waited. Please start again."
 MESSAGES = {"off": "The architect is switched off right now. Try again later.",
             "budget": "Today's design budget is used up. Designs resume at 00:00 UTC.",
@@ -37,7 +38,10 @@ def load_config(env=os.environ) -> AgentConfig:
 
 
 def roles(cfg: AgentConfig, free_ok: bool) -> dict[str, list[str]]:
-    return {"bulk": (list(cfg.public_models) if free_ok else []) + list(cfg.fast_models), "review": list(cfg.strong_models)}
+    """The review model is the last backup for drafting; the drafting model never stands in as reviewer, so a review is
+    either a second model's or missing."""
+    bulk = (list(cfg.public_models) if free_ok else []) + list(cfg.fast_models)
+    return {"bulk": bulk + [m for m in cfg.strong_models if m not in bulk], "review": list(cfg.strong_models)}
 
 
 def make_gateway(cfg: AgentConfig, conn, run_id: str, emit, factory, consent: bool, spent=(0.0, 0)) -> Gateway:
@@ -96,14 +100,18 @@ def make_work(get_config, get_factory, get_sources):
                           spent=(run["cost_usd"], run["tokens"]))
         src = get_sources()
         ctx = Context(gateway=gw, emit=emit, lint_context=src["lint_context"], pricing=src["pricing"],
-                      index_rows=src["index_rows"], entry_for=src["entry_for"], patterns=src["patterns"])
+                      index_rows=src["index_rows"], entry_for=src["entry_for"], patterns=src["patterns"], retry_wait_s=RETRY_WAIT_S)
         thread = checkpoints.thread_id(run_id)
         with checkpoints.open_saver(conn) as saver:
             out = checkpoints.resume(ctx, saver, thread, inp.get("decision"))     # first: a saved design never pays for clarify again
             if out is None:
                 if inp.get("phase") == "clarify":
                     emit("node", {"name": "clarify", "status": "start"})
-                    c = clarify.clarify(gw, inp["description"])
+                    try:
+                        c = clarify.clarify(gw, inp["description"])
+                    except STEP_ERRORS:                      # a visitor who answers four questions still gets a design
+                        c = clarify.unread()
+                        emit("info", {"text": "The model could not read the description, so the agent asks its questions"})
                     emit("node", {"name": "clarify", "status": "end"})
                     if c["questions"]:
                         emit("questions", {"count": len(c["questions"])})

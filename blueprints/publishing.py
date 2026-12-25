@@ -3,7 +3,7 @@ import hashlib
 import json
 
 from blueprints import decision as decision_module
-from blueprints import linter, living, store
+from blueprints import dossier, linter, living, store
 from blueprints.cost import estimate, is_stale, load_pricing
 from blueprints.decision import decide
 from blueprints.diagram import to_mermaid
@@ -35,7 +35,7 @@ def _entry(row, pending: dict, grades: dict, packages: dict, pricing: dict, now:
              "reason": row["reason"], "provenance": row["provenance"], "refresh_pending": pending.get(row["id"]),
              "body": body, "lint": row["lint"], "lint_now": lint_now, "decision": decide(body["profile"]), "cost": cost,
              "diagram": to_mermaid(body), "living": living.snapshot(body, grades, packages),
-             "starter": build_starter(body, surface or {})}
+             "starter": build_starter(body, surface or {}), "dossier": dossier.load(body)}
     summary = {"id": body["id"], "title": body["title"], "summary": body["summary"], "use_case": body["use_case"],
                "topology": body["topology"], "risk": body["profile"]["risk"], "patterns": body["patterns"],
                "version": body["version"], "refresh_pending": row["id"] in pending, "lint_ok_now": lint_now["ok"],

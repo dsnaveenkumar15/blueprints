@@ -1,0 +1,8 @@
+{# The instant answer, sent as html to blueprints-ask.js (POST /api/finder/answer). #}
+{% from "blueprints_parts.html" import facts, folds %}{% from "blueprints_topology.html" import topology %}
+<h2>{{ a.name }}</h2>
+<p class="say">{{ a.say }}</p>
+<div class="brief"><div class="canvas">{{ topology(a.topology, a.name) }}</div>
+{{ facts(a.four) }}</div>
+<div class="folds">{{ folds(a.folds) }}</div>
+<p class="go"><a class="btn btn-quiet" href="/architect">Get a full design from the AI agent</a><span class="muted">Your text goes with you. It takes about 10 minutes.</span></p>

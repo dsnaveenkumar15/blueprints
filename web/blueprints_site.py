@@ -1,10 +1,14 @@
 """Blueprints planet pages. Data comes only from the current verified 'blueprints/library' release."""
+import logging
 import re
+import time
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from blueprints import samples
+from blueprints import design_page, dossier, facts, samples
+from blueprints.cost import load_pricing
 from web.published import PublishedData
 
 ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
@@ -39,7 +43,7 @@ def normalise_entry(entry) -> dict | None:
             "patterns": _list(entry.get("patterns")),
             "lint_now": {"ok": True, "errors": 0, "warnings": 0, "violations": [], **_d(entry.get("lint_now"))},
             "provenance": _d(entry.get("provenance")), "starter": _d(entry.get("starter")), "diagram": str(entry.get("diagram") or ""),
-            "refresh_pending": _d(entry.get("refresh_pending")) or None}
+            "dossier": _d(entry.get("dossier")) or None, "refresh_pending": _d(entry.get("refresh_pending")) or None}
 
 
 class BlueprintsData(PublishedData):
@@ -71,6 +75,26 @@ def blueprints_only(request: Request) -> None:
 
 
 router = APIRouter(dependencies=[Depends(blueprints_only)])
+log = logging.getLogger(__name__)
+MAX_COMPARED, MAX_COLUMNS = 4, 12
+FIRST = ("support-agent", "docs-rag", "dispute-handling", "code-review-agent")        # the order in Compare
+HOW = [("Describe it", "Say what the system should do, then check the fields."),
+       ("Rules decide", "Fixed rules pick the approach, the limits and the controls. Every reason is shown."),
+       ("Go deeper", "Open a near design, compare it, or hand your text to the AI agent.")]
+
+
+@lru_cache(maxsize=1)
+def pricing() -> dict:
+    return load_pricing()
+
+
+def draw(build, body: dict, extra: dict | None = None, record: dict | None = None):
+    """The page or the compare column of one design, or None: a design with odd data shows less, it never breaks the page."""
+    try:
+        return build(body, extra or dossier.from_rules(body, record), pricing(), time.time())
+    except Exception:
+        log.exception("design %s cannot be drawn", body.get("id"))
+        return None
 
 
 def home(request: Request):
@@ -93,11 +117,10 @@ def detail(blueprint_id: str, request: Request):
         raise HTTPException(404)
     body = entry["body"]
     living = entry["living"]
-    return render(request, "blueprints_detail.html", e=entry, b=body,
+    return render(request, "blueprints_detail.html", e=entry, b=body, page=draw(design_page.page, body, entry["dossier"]),
                   tools={t["component"]: t for t in living["tools"] if isinstance(t, dict) and "component" in t},
                   frameworks={f["component"]: f for f in living["frameworks"] if isinstance(f, dict) and "component" in f},
-                  names={c.get("id"): c.get("name") for c in body["components"] if isinstance(c, dict)},
-                  owasp=_d(_d(data.methodology().get("owasp")).get("items")), cost_data=cost_data(entry["cost"]))
+                  cost_data=cost_data(entry["cost"]))
 
 
 @router.get("/patterns", response_class=HTMLResponse)
@@ -116,7 +139,7 @@ def cost_data(cost: dict) -> dict:
 @router.get("/finder", response_class=HTMLResponse)
 def finder_page(request: Request):
     from web.app import render
-    return render(request, "blueprints_finder.html", samples=[{k: s[k] for k in ("label", "text", "profile", "expect")} for s in samples.FINDER])
+    return render(request, "blueprints_ask.html", way="find", samples=samples.SAMPLES, how=HOW)
 
 
 STARTER_FILES = {"app.py": "app", "requirements.txt": "requirements", "README.md": "readme"}
@@ -132,47 +155,32 @@ def starter_file(blueprint_id: str, name: str, request: Request):
     return PlainTextResponse(str(entry["starter"][key]), headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-def _money(value) -> str:
-    return f"${value:.2f}" if isinstance(value, (int, float)) else "n/a"
-
-
-def _count(body: dict, key: str) -> str:
-    value = body.get(key)
-    return str(len(value)) if isinstance(value, list) else "0"
-
-
-def compare_rows(a: dict, b: dict) -> list[dict]:
-    def facts(e: dict) -> list[tuple[str, str]]:
-        body, cost, profile = e["body"], e["cost"], e["body"].get("profile") or {}
-        tools = e["living"]["tools"]
-        return [("Use case", str(e.get("use_case", ""))), ("Topology", str(e.get("topology", ""))), ("Risk", str(e.get("risk", ""))),
-                ("Data", str(profile.get("data_sensitivity", ""))), ("Autonomy", str(profile.get("autonomy", ""))),
-                ("Latency need", str(profile.get("latency", ""))), ("Requests per day", str(profile.get("volume_per_day", ""))),
-                ("Building blocks", ", ".join(map(str, e.get("patterns") or []))),
-                ("Components", _count(body, "components")), ("Guardrails", _count(body, "guardrails")),
-                ("Failure modes", _count(body, "failure_modes")), ("Threats mapped", _count(body, "threats")),
-                ("Tools not graded A or B", str(sum(1 for t in tools if isinstance(t, dict) and not t.get("recommended")))),
-                ("Per request", f"${cost['per_request_usd']:.4f}" if cost["complete"] and isinstance(cost.get("per_request_usd"), (int, float)) else "n/a"),
-                ("Monthly cost", _money(cost.get("monthly_usd")) if cost["complete"] else "n/a"),
-                ("Latency", f"{cost['latency_s']} s" if cost["complete"] else "n/a"),
-                ("Fails linter today", "no" if e["lint_now"].get("ok", True) else "yes"), ("Version", str(e.get("version", "")))]
-    return [{"label": la, "a": va, "b": vb, "differs": va != vb} for (la, va), (_, vb) in zip(facts(a), facts(b))]
+def columns(entries: list[dict], chosen: list[str]) -> list[dict]:
+    """One column for each published design; the page shows the chosen ones and the visitor ticks the others."""
+    out = []
+    for e in entries:
+        groups = draw(facts.groups, e["body"], e["dossier"])
+        if groups:
+            extra = e["dossier"] or {}
+            out.append({"id": e["id"], "short": extra.get("short") or e["title"], "when": _d(extra.get("notes")).get("when", ""),
+                        "groups": groups, "on": e["id"] in chosen})
+    return out
 
 
 @router.get("/compare", response_class=HTMLResponse)
 def compare_page(request: Request):
+    """?d=id&d=id for two to four designs; the older ?a=id&b=id links still work."""
     from web.app import render
-    data = request.app.state.blueprints_data
-    ids = {k: request.query_params.get(k, "") for k in ("a", "b")}
-    rows = data.index()["blueprints"]
-    published = {r["id"] for r in rows}
-    ready = [s for s in samples.COMPARE if {s["a"], s["b"]} <= published]
-    if not ids["a"] or not ids["b"]:
-        return render(request, "blueprints_compare.html", pair=None, rows=rows, ids=ids, samples=ready)
-    a, b = data.entry(ids["a"]), data.entry(ids["b"])
-    if a is None or b is None:
+    data, query = request.app.state.blueprints_data, request.query_params
+    published = [r["id"] for r in data.index()["blueprints"]]
+    asked = list(dict.fromkeys(i for i in [*query.getlist("d"), query.get("a", ""), query.get("b", "")] if i))[:MAX_COMPARED]
+    if any(i not in published for i in asked):
         raise HTTPException(404)
-    return render(request, "blueprints_compare.html", pair=(a, b), table=compare_rows(a, b), rows=rows, ids=ids, samples=ready)
+    # ponytail: every published design is a column in the page, at most 12; load them on demand when the library is larger
+    order = sorted(published, key=lambda i: (i not in asked, FIRST.index(i) if i in FIRST else len(FIRST)))[:MAX_COLUMNS]
+    chosen = asked if len(asked) > 1 else order[:3]
+    entries = [e for e in (data.entry(i) for i in order) if e]
+    return render(request, "blueprints_compare.html", designs=columns(entries, chosen))
 
 
 @router.get("/custom")

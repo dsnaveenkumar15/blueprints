@@ -17,24 +17,13 @@
   }
 
   function fail(err) {
-    var p = document.getElementById("arch-error");
+    var p = document.getElementById("arch-error") || document.getElementById("ask-status");
     if (p) { p.textContent = err.message; p.hidden = false; }
   }
 
   var form = document.getElementById("arch-form");
   if (form) {
-    var text = document.getElementById("arch-text");
-    var count = document.getElementById("arch-count");
-    var update = function () { count.textContent = String(text.value.length); };
-    text.addEventListener("input", update);
-    document.querySelectorAll(".arch-example").forEach(function (b) {
-      b.addEventListener("click", function () {
-        text.value = b.getAttribute("data-text");
-        update();
-        document.getElementById("arch-expect").textContent = b.getAttribute("data-expect") +
-          " Tick the first box and press Design it to start. A run takes about 8 to 12 minutes.";
-      });
-    });
+    var text = document.getElementById("ask-text");
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var button = form.querySelector("button[type=submit]");

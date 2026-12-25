@@ -3,8 +3,8 @@
   "title": "Code review agent with a maintainer gate",
   "summary": "Plans a review of a pull request, reviews files in parallel and posts comments only after a maintainer approves.",
   "use_case": "software engineering",
-  "version": 1,
-  "changelog": ["v1: seed"],
+  "version": 2,
+  "changelog": ["v1: seed", "v2: the review step reads less text and runs at most seven times, so the design meets its budget"],
   "profile": {"latency": "batch", "volume_per_day": 300, "risk": "medium", "data_sensitivity": "internal", "autonomy": "act_with_approval", "budget_usd_month": 1500, "capabilities": ["read", "write"], "open_ended": true, "task_kinds": 1, "parallelizable": true, "knowledge": false, "quality_critical": false},
   "topology": "orchestrator-workers",
   "patterns": ["orchestrator-workers", "parallelization", "hitl-approval"],
@@ -21,7 +21,7 @@
   ],
   "flow": [
     {"id": "plan", "component": "planner-model", "input_tokens": 4000, "output_tokens": 600, "calls": 1},
-    {"id": "review", "component": "reviewer-model", "input_tokens": 6000, "output_tokens": 800, "calls": 8}
+    {"id": "review", "component": "reviewer-model", "input_tokens": 5000, "output_tokens": 800, "calls": 7}
   ],
   "failure_modes": [
     {"id": "bad-plan", "description": "The plan skips the risky files.", "component": "planner-model", "mitigation": "post-gate"},

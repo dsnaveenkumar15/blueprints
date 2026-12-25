@@ -1,0 +1,269 @@
+{
+  "id": "dispute-handling",
+  "version": 1,
+  "short": "Payment disputes",
+  "notes": {
+    "when": "a person must decide, and every decision must be explained later",
+    "goal": "Prepare each dispute so a case worker decides faster",
+    "users": "Case workers in the dispute team",
+    "value": "Time per case; decisions changed later",
+    "wrong": "A customer loses money, or a rule is broken",
+    "avoid": "Rules are not written down, or cases are very rare",
+    "state": "Case system; each step is saved with the case",
+    "availability": "99.9%",
+    "blast": "A wrong recommendation; it cannot post money alone",
+    "final": "The case worker, for every outcome",
+    "residency": "Inside the regulated network",
+    "retention": "As the regulator asks, often 7 years or more",
+    "rules": "Card and payment rules, privacy law, model risk policy",
+    "degraded": "Case workers go on by hand; cases wait in order",
+    "rto": "2 hours",
+    "rpo": "0 for decisions and postings",
+    "back": "Recommendation off, case system unchanged",
+    "rerun": "Every rule, prompt or model change",
+    "drift": "Case workers disagree more often",
+    "effort": "4 to 6 months, with risk review",
+    "team": "3 engineers, 1 dispute expert, 1 risk officer",
+    "undo": "A posting to the ledger",
+    "lockin": "Medium: approved model list, private network",
+    "first": "Shadow mode: people decide without seeing it"
+  },
+  "style": "Event-driven: queue and workers, ports and adapters inside",
+  "nomicro": "Two workers are enough. Split when a second team joins",
+  "patterns": [
+    {
+      "use": true,
+      "why": "Around the model, the case system and the ledger"
+    },
+    {
+      "use": true,
+      "why": "5 tries with longer pauses, then a person gets the case"
+    },
+    {
+      "use": true,
+      "why": "Case id and version, so one posting per decision"
+    },
+    {
+      "use": true,
+      "why": "Every case waits in line. A burst makes it slower, not broken"
+    },
+    {
+      "use": true,
+      "why": "Decision and posting are saved together, then sent"
+    },
+    {
+      "use": false,
+      "why": "One posting at a time. If it fails, the case opens again"
+    },
+    {
+      "use": true,
+      "why": "Ledger calls have their own limit"
+    },
+    {
+      "use": true,
+      "why": "Rule text only. Never case data"
+    },
+    {
+      "use": true,
+      "why": "Only from the approved model list"
+    },
+    {
+      "use": true,
+      "why": "Every outcome"
+    },
+    {
+      "use": true,
+      "why": "Case system, ledger and model. Rules are tested without them"
+    },
+    {
+      "use": true,
+      "why": "Recommendation off, cases go on by hand"
+    }
+  ],
+  "data": [
+    "Search in rules, filtered by dispute type and date first",
+    "Postgres with pgvector, inside the network",
+    "bge-m3, self-hosted",
+    "bge-reranker, best 6 of 30",
+    "One rule per piece, with the date it starts",
+    "The case worker's rights, checked before the search",
+    "Postgres, every case step has a version",
+    "Rule text, until the rules change",
+    "The case file, nothing outside it"
+  ],
+  "technology": [
+    "LangGraph: saves each step, waits days for a decision",
+    "Python workers and a small API for the case screen",
+    "MCP servers. The model cannot see the ledger tool",
+    "Gateway inside the network, approved models only",
+    "Company login. Each decision carries the person's name",
+    "Amazon SQS with a dead-letter queue",
+    "Containers in the regulated network, 2 zones",
+    "OpenTelemetry, one trace per case",
+    "Shadow mode, then one kind of dispute"
+  ],
+  "decisions": [
+    {
+      "topic": "Who decides",
+      "chosen": "A case worker, always",
+      "instead": "The agent for small amounts",
+      "why": "Regulated money. The reason must come from a person"
+    },
+    {
+      "topic": "Start of a case",
+      "chosen": "A queue",
+      "instead": "A direct call",
+      "why": "A model that is down must not lose a dispute"
+    },
+    {
+      "topic": "Money rules and dates",
+      "chosen": "Code",
+      "instead": "The model",
+      "why": "Amounts and deadlines must be right every time and easy to prove"
+    },
+    {
+      "topic": "Posting to the ledger",
+      "chosen": "Outbox and one key per decision",
+      "instead": "A direct call with a retry",
+      "why": "A retry alone can post twice"
+    },
+    {
+      "topic": "Model for the evidence",
+      "chosen": "Large model",
+      "instead": "Mid-size model",
+      "why": "95% of the cost is here, and so is the quality. Volume is low"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cust",
+      "col": 0,
+      "row": 1,
+      "kind": "tool",
+      "name": "Case system",
+      "note": "a new dispute"
+    },
+    {
+      "id": "api",
+      "col": 1,
+      "row": 1,
+      "kind": "code",
+      "name": "Queue and worker",
+      "note": "removes card numbers"
+    },
+    {
+      "id": "intake",
+      "col": 2,
+      "row": 1,
+      "kind": "model",
+      "name": "Dispute intake",
+      "note": "small model"
+    },
+    {
+      "id": "analyst",
+      "col": 3,
+      "row": 0.2,
+      "kind": "model",
+      "name": "Evidence analyst",
+      "note": "large model"
+    },
+    {
+      "id": "gate",
+      "col": 3,
+      "row": 1.8,
+      "kind": "human",
+      "name": "Case decision",
+      "note": "case worker"
+    },
+    {
+      "id": "kb",
+      "col": 4,
+      "row": 0.2,
+      "kind": "data",
+      "name": "Rules and past cases",
+      "note": "Postgres + pgvector"
+    },
+    {
+      "id": "ledger",
+      "col": 4,
+      "row": 1.8,
+      "kind": "tool",
+      "name": "Ledger",
+      "note": "outbox, one key each"
+    }
+  ],
+  "edges": [
+    [
+      "cust",
+      "api",
+      1
+    ],
+    [
+      "api",
+      "intake",
+      2
+    ],
+    [
+      "intake",
+      "analyst",
+      3
+    ],
+    [
+      "analyst",
+      "kb",
+      4
+    ],
+    [
+      "analyst",
+      "gate",
+      5
+    ],
+    [
+      "gate",
+      "ledger",
+      6
+    ]
+  ],
+  "steps": [
+    "A new dispute goes into the queue.",
+    "The worker replaces account and card numbers, then calls the small model.",
+    "Intake finds the kind of dispute and the claimed facts.",
+    "The analyst compares the evidence with the rules that were valid on that date.",
+    "The case worker sees the recommendation with its sources, and decides.",
+    "The posting is sent once and logged with the person's name."
+  ],
+  "strip": [
+    "Private model gateway",
+    "Audit log, cannot be changed",
+    "Tracing",
+    "Off switch"
+  ],
+  "run": {
+    "wrong-category": {
+      "alert": "Case workers change the kind of dispute more often",
+      "action": "Send this kind to people, add the cases to the tests"
+    },
+    "missed-evidence": {
+      "alert": "A decision was changed later",
+      "action": "Check if the document was read, then the last 20 cases of this kind"
+    },
+    "data-leak": {
+      "alert": "The disclosure check blocks more than usual",
+      "action": "Stop recommendations, tell the risk officer"
+    },
+    "untraceable-decision": {
+      "alert": "A posting without a decision record",
+      "action": "Stop postings at once, compare ledger and cases"
+    }
+  },
+  "rollout": [
+    "Shadow mode: people decide without seeing it",
+    "One simple kind of dispute",
+    "All kinds, one team",
+    "All teams, after a review by risk"
+  ],
+  "risks": [
+    "People may follow the recommendation too easily. Hide it in 5% of cases and compare",
+    "Rules change. Each rule needs a start date and an owner"
+  ]
+}

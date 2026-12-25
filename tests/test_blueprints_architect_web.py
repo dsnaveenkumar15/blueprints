@@ -74,7 +74,7 @@ def test_answers_resume_the_run_once_and_only_from_the_offered_options(client):
     assert twice.status_code == 409 and client.started == [rid]
 
 
-def test_a_finished_page_is_private_escaped_and_downloadable_only_when_passed(client):
+def test_a_finished_page_is_private_escaped_and_always_downloadable(client):
     rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True}, "new", "x", time.time())
     res = finished()
     res["blueprint"]["summary"] = EVIL
@@ -82,12 +82,38 @@ def test_a_finished_page_is_private_escaped_and_downloadable_only_when_passed(cl
     page = client.get(f"/architect/r/{rid}")
     assert page.status_code == 200 and EVIL not in page.text and "&lt;script&gt;" in page.text
     assert page.headers["x-robots-tag"] == "noindex" and page.headers["referrer-policy"] == "no-referrer"
-    assert 'id="arch-refine"' in page.text and "Passed review" in page.text and "Residual risks" not in page.text
+    assert 'id="arch-refine"' in page.text and "Passed the review" in page.text and "Residual risks" not in page.text
     md = client.get(f"/architect/r/{rid}.md")
     assert md.status_code == 200 and "## Decision record" in md.text and md.headers["x-robots-tag"] == "noindex"
     assert client.get(f"/architect/r/{rid}.json").json()["verdict"] == "passed"
     runs.STORE.finish(client.conn, rid, "not_ready", {**res, "verdict": "not_ready"}, None, time.time())
-    assert client.get(f"/architect/r/{rid}.md").status_code == 404
+    assert client.get(f"/architect/r/{rid}.md").status_code == 200
+    page = client.get(f"/architect/r/{rid}").text
+    assert "Passed the review" not in page and f'href="/architect/r/{rid}.md"' in page and 'id="arch-refine"' in page
+
+
+def test_a_new_design_has_the_same_page_as_a_ready_one(client):
+    rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True}, "new", "x", time.time())
+    runs.STORE.finish(client.conn, rid, "passed", finished(), None, time.time())
+    page = client.get(f"/architect/r/{rid}").text
+    for part in ('class="arch canvas"', 'class="path"', 'class="facts four"', "What and why", "How it is built", "How it runs", "How it goes live"):
+        assert part in page, part
+
+
+def test_a_design_the_page_cannot_draw_still_opens_with_its_download(client):
+    rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True}, "new", "x", time.time())
+    res = finished()
+    res["blueprint"]["profile"] = {}
+    runs.STORE.finish(client.conn, rid, "not_ready", {**res, "verdict": "not_ready"}, None, time.time())
+    page = client.get(f"/architect/r/{rid}")
+    assert page.status_code == 200 and "cannot draw this design" in page.text and f'href="/architect/r/{rid}.json"' in page.text
+
+
+def test_a_run_that_failed_shows_where_to_go_next(client):
+    rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True}, "new", "x", time.time())
+    runs.STORE.finish(client.conn, rid, "failed", None, None, time.time())
+    page = client.get(f"/architect/r/{rid}").text
+    assert 'href="/finder">Get the instant answer' in page and 'href="/architect">Try again' in page
 
 
 def test_unknown_and_malformed_ids_are_404(client):
@@ -135,3 +161,14 @@ def test_a_pass_with_residual_risks_shows_them_on_the_page(client):
     runs.STORE.finish(client.conn, rid, "passed", res, None, time.time())
     page = client.get(f"/architect/r/{rid}").text
     assert "Residual risks" in page and "network allow-list" in page and "<b>x</b>" not in page and "&lt;b&gt;x&lt;/b&gt;" in page
+
+
+def test_a_higher_daily_limit_from_the_console_opens_the_page_again(client):
+    from core.control import store as console
+    rid = runs.STORE.create_run(client.conn, {"phase": "clarify", "description": "d"}, "new", "x", time.time())
+    runs.STORE.add_usage(client.conn, rid, 0.30, 1000)                                        # the .env limit is $0.25 a day
+    assert "not taking new designs" in client.get("/architect").text
+    console.ensure(client.conn)
+    console.set(client.conn, "architect.daily_usd", 2, "demo day", time.time(), {"architect"})
+    page = client.get("/architect").text
+    assert "not taking new designs" not in page and '<button type="submit">' in page

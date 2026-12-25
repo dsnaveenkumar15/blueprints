@@ -1,0 +1,269 @@
+{
+  "id": "support-agent",
+  "version": 2,
+  "short": "Support agent",
+  "notes": {
+    "when": "customers ask the same few kinds of question and some answers move money",
+    "goal": "Answer order questions in seconds; a person approves each refund",
+    "users": "Customers; support staff approve",
+    "value": "Questions solved without a person; wrong refunds",
+    "wrong": "One wrong refund or one wrong promise",
+    "avoid": "Few questions a day, or no written policy",
+    "state": "Conversation in the support tool; nothing in the model",
+    "availability": "99.9% in support hours",
+    "blast": "A refund request reaches the queue; a person still says no",
+    "final": "Support staff, for every refund",
+    "residency": "Same region as the order system",
+    "retention": "Chat 90 days, refund decisions 7 years",
+    "rules": "Privacy law of each customer country",
+    "degraded": "Help articles by search, questions go to staff",
+    "rto": "1 hour",
+    "rpo": "5 minutes (order updates)",
+    "back": "Switch off the agent; the old support queue is still there",
+    "rerun": "Every prompt, model or policy change",
+    "drift": "More questions handed to staff than last week",
+    "effort": "6 to 8 weeks",
+    "team": "2 engineers, 1 support lead",
+    "undo": "Refunds already paid",
+    "lockin": "Low: model behind one gateway",
+    "first": "Drafts for staff only, no customer sees them"
+  },
+  "style": "Modular monolith: one service with clear modules",
+  "nomicro": "One team and one release. Splitting adds calls, cost and failures",
+  "patterns": [
+    {
+      "use": true,
+      "why": "Around the Orders API and the model. While open, questions go to staff"
+    },
+    {
+      "use": true,
+      "why": "Reads: 2 more tries. Refunds: only with the same key"
+    },
+    {
+      "use": true,
+      "why": "One key per refund, so a repeat never pays twice"
+    },
+    {
+      "use": true,
+      "why": "Only refunds wait for approval. Answers are direct"
+    },
+    {
+      "use": true,
+      "why": "Approval and refund job are saved together, then sent"
+    },
+    {
+      "use": false,
+      "why": "Only one system changes, so there is nothing to undo elsewhere"
+    },
+    {
+      "use": true,
+      "why": "Separate limits for answers and for order calls"
+    },
+    {
+      "use": true,
+      "why": "Policy search and prompt text. Never order data"
+    },
+    {
+      "use": true,
+      "why": "A second provider that passed the same tests"
+    },
+    {
+      "use": true,
+      "why": "Every refund"
+    },
+    {
+      "use": true,
+      "why": "Orders API and model sit behind small adapters"
+    },
+    {
+      "use": true,
+      "why": "One switch for refunds, one for the whole agent"
+    }
+  ],
+  "data": [
+    "Hybrid: words and meaning, then reranking",
+    "Postgres with pgvector (HNSW index)",
+    "bge-m3, self-hosted",
+    "bge-reranker, best 5 of 30",
+    "One policy section per piece, with its date",
+    "Only public policies. Order data comes by API, never by search",
+    "Postgres",
+    "Redis: policy search results, 1 hour",
+    "This conversation only"
+  ],
+  "technology": [
+    "LangGraph: saves state and pauses for approval",
+    "FastAPI, answers are streamed",
+    "MCP server with two tools: read order, ask for refund",
+    "LiteLLM gateway: limits, cost, backup model",
+    "OpenID Connect. The agent has the customer's rights, not more",
+    "Postgres table, the load is low",
+    "Containers in 2 zones",
+    "OpenTelemetry, one trace per request with its cost",
+    "Canary: 5% of chats, then all"
+  ],
+  "decisions": [
+    {
+      "topic": "Who issues a refund",
+      "chosen": "A person, after a clear request",
+      "instead": "The agent, below a limit",
+      "why": "A tricked model could pay out money. A limit can come later, with data"
+    },
+    {
+      "topic": "Where the policy search lives",
+      "chosen": "Postgres with pgvector",
+      "instead": "A separate vector database",
+      "why": "A few thousand pieces. One database, one backup, one login"
+    },
+    {
+      "topic": "How requests are split",
+      "chosen": "A router with three fixed paths",
+      "instead": "One agent with all tools",
+      "why": "Each path is tested alone, and only one path can reach refunds"
+    },
+    {
+      "topic": "Which model writes answers",
+      "chosen": "Mid-size model, short answers",
+      "instead": "Large model",
+      "why": "It meets 5 seconds and the budget. The large one meets neither"
+    },
+    {
+      "topic": "Order data",
+      "chosen": "Read live by API",
+      "instead": "Copied into the search index",
+      "why": "Orders change every minute, and a copy could show another customer's order"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cust",
+      "col": 0,
+      "row": 1,
+      "kind": "person",
+      "name": "Customer",
+      "note": "chat in the portal"
+    },
+    {
+      "id": "api",
+      "col": 1,
+      "row": 1,
+      "kind": "code",
+      "name": "Support API",
+      "note": "login, data filter"
+    },
+    {
+      "id": "router",
+      "col": 2,
+      "row": 1,
+      "kind": "model",
+      "name": "Request router",
+      "note": "small model"
+    },
+    {
+      "id": "answer",
+      "col": 3,
+      "row": 0.2,
+      "kind": "model",
+      "name": "Answer writer",
+      "note": "mid-size model"
+    },
+    {
+      "id": "gate",
+      "col": 3,
+      "row": 1.8,
+      "kind": "human",
+      "name": "Refund approval",
+      "note": "support lead"
+    },
+    {
+      "id": "kb",
+      "col": 4,
+      "row": 0.2,
+      "kind": "data",
+      "name": "Policy search",
+      "note": "Postgres + pgvector"
+    },
+    {
+      "id": "orders",
+      "col": 4,
+      "row": 1.8,
+      "kind": "tool",
+      "name": "Orders API",
+      "note": "breaker, one key each"
+    }
+  ],
+  "edges": [
+    [
+      "cust",
+      "api",
+      1
+    ],
+    [
+      "api",
+      "router",
+      2
+    ],
+    [
+      "router",
+      "answer",
+      3
+    ],
+    [
+      "router",
+      "gate",
+      3
+    ],
+    [
+      "answer",
+      "kb",
+      4
+    ],
+    [
+      "answer",
+      "orders",
+      4
+    ],
+    [
+      "gate",
+      "orders",
+      5
+    ]
+  ],
+  "steps": [
+    "The customer writes in the portal. Login gives the rights.",
+    "Card numbers and ids are removed before any model sees the text.",
+    "The router picks a path: order help, policy question or refund.",
+    "The answer writer reads the policy and the order, then answers.",
+    "A refund waits until a support lead says yes. Then it is sent once."
+  ],
+  "strip": [
+    "Model gateway",
+    "Audit log",
+    "Tracing and cost",
+    "Off switch"
+  ],
+  "run": {
+    "wrong-route": {
+      "alert": "Refund words in the plain-answer path",
+      "action": "Turn on \"all refund words go to staff\", then add the case to the tests"
+    },
+    "stale-policy": {
+      "alert": "Policy changed, index older than the change",
+      "action": "Rebuild the index, list the answers since the change"
+    },
+    "pii-leak": {
+      "alert": "Filter finds a card number in a trace",
+      "action": "Stop the agent, delete the trace, tell the privacy owner"
+    }
+  },
+  "rollout": [
+    "Two weeks: drafts for staff only",
+    "5% of chats, order and policy questions",
+    "All chats, refunds with approval",
+    "Look at a small refund limit, only with good numbers"
+  ],
+  "risks": [
+    "Support leads say yes without reading. Check 5% of approvals again",
+    "Response time is close to its limit. Stream the first words"
+  ]
+}

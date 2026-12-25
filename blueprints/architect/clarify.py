@@ -146,6 +146,12 @@ def clarify(gateway, description: str) -> dict:
             "questions": questions(profile, known)}
 
 
+def unread() -> dict:
+    """When the model cannot read the description: nothing is known, so every important question is asked."""
+    profile, known = merge({}, [])
+    return {"title": "Your AI system", "use_case": "custom agent", "profile": profile, "known": known, "questions": questions(profile, known)}
+
+
 def reprofile(gateway, profile: dict, instruction: str) -> dict:
     allowed = allowed_values()
     out = structured(gateway, "bulk", prompts.REPROFILE_SYSTEM,

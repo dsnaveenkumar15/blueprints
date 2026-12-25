@@ -1,0 +1,42 @@
+{% extends "blueprints_base.html" %}
+{% block title %}Design my agent · {{ meta.name }}{% endblock %}
+{% block content %}
+<div class="dma">
+<h1>Design my agent</h1>
+<p>Describe your system. Get an answer from fixed rules in a second, or a full design from an AI agent in about 10 minutes.</p>
+<nav class="ways" aria-label="Two ways to get a design">{% for href, label in [("/finder", "Find a ready design"), ("/architect", "Get a new design from an AI agent")] %}<a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% if way == "agent" and not available %}<p class="notice">The AI agent is not taking new designs right now: today's limit is used up. It opens again at midnight UTC. Until then: <a href="/finder">get the instant answer</a>{% for f in finished %} or <a href="/architect/r/{{ f.id }}">see a finished design</a>{% endfor %}.</p>{% endif %}
+<form class="ask" id="{{ "finder-form" if way == "find" else "arch-form" }}" data-way="{{ way }}">
+  <div><label class="q" for="ask-text">What should the system do?</label>
+  <textarea id="ask-text" name="text" maxlength="2000"{% if way == "agent" %} required{% endif %} placeholder="Who uses it, what it does, what it may change, and what it must never do."></textarea></div>
+  <p class="sample-row" role="group" aria-label="Samples">Try a sample: {% for s in samples %}<button type="button" class="chip ask-sample" data-sample='{{ {"text": s.text, "note": s.expect if way == "agent" else s.instant, "profile": s.profile} | tojson }}'>{{ s.label }}</button>{% endfor %}</p>
+  <p id="ask-note" class="sample-note" role="status"></p>
+  <div class="way">
+  {% if way == "find" %}
+    <div class="cols">
+      <label>Response time <select name="latency"><option value="interactive">A person waits</option><option value="near_real_time">Within half a minute</option><option value="batch">Nobody waits</option></select></label>
+      <label>Requests a day <input type="number" name="volume_per_day" min="1" max="100000000" value="1000" required></label>
+      <label>Budget (USD a month) <input type="number" name="budget_usd_month" min="0" max="10000000" value="1000" required></label>
+      <label>Kinds of request <input type="number" name="task_kinds" min="1" max="50" value="1" required></label>
+      <label>Risk <select name="risk"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+      <label>Data <select name="data_sensitivity"><option value="public">Public</option><option value="internal" selected>Internal</option><option value="pii">Personal data</option><option value="regulated">Regulated</option></select></label>
+      <label>The agent may <select name="autonomy"><option value="suggest">Only suggest</option><option value="act_with_approval">Act after approval</option><option value="act_autonomously">Act alone</option></select></label>
+    </div>
+    <div class="ticks" role="group" aria-label="It needs to"><b>It needs to</b>{% for value, label in [("read", "read data"), ("write", "change data"), ("exec", "run code"), ("network", "use the internet"), ("payment", "move money")] %}<label><input type="checkbox" name="capabilities" value="{{ value }}"> {{ label }}</label>{% endfor %}</div>
+    <div class="ticks" role="group" aria-label="The task"><b>The task</b>{% for name, label in [("open_ended", "is open-ended"), ("parallelizable", "splits into parallel parts"), ("knowledge", "needs documents"), ("quality_critical", "needs very high quality")] %}<label><input type="checkbox" name="{{ name }}"> {{ label }}</label>{% endfor %}</div>
+    <p class="go"><button type="submit">Get the answer</button><button type="button" class="btn-quiet" id="ask-prefill">Fill the fields from my text</button><span class="muted">About one second. Fixed rules, no AI model.</span></p>
+  {% else %}
+    <label class="arch-consent"><input type="checkbox" id="arch-consent" required> <span>{% if free_model %}This description is not confidential. This demo uses a free model whose provider may keep and learn from what you send.{% else %}Please do not include confidential details. Your description goes to AI model providers that are set not to keep or train on it, and the site owner can read it for seven days.{% endif %}</span></label>
+    <label class="arch-consent"><input type="checkbox" id="arch-approval"> <span>Show me the draft before the final review. You can then approve it, ask for up to two changes, or stop.</span></label>
+    <p class="go"><button type="submit"{% if not available %} disabled{% endif %}>Design it</button>{% for f in finished %}<a class="btn btn-quiet" href="/architect/r/{{ f.id }}">See a finished example</a>{% endfor %}<span class="muted">About 10 minutes. {{ per_day }} design{{ "s" if per_day != 1 }} a day.</span></p>
+  {% endif %}
+    <p id="ask-status" class="notice" role="alert" hidden></p>
+  </div>
+</form>
+{% if way == "find" %}<section id="answer" class="answer" aria-live="polite"></section>{% endif %}
+<h2 class="section-title">How it works</h2>
+<ol class="flow">{% for title, text in how %}<li><h3>{{ title }}</h3><p>{{ text }}</p></li>{% endfor %}</ol>
+</div>
+<script src="/static/blueprints-ask.js?v=1"></script>
+{% if way == "agent" %}<script src="/static/blueprints-architect.js?v=3"></script>{% endif %}
+{% endblock %}

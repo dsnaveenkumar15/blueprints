@@ -38,7 +38,7 @@ def test_both_ways_to_get_a_design_share_one_menu_entry_and_link_to_each_other(s
         nav = html[html.index('aria-label="Blueprints"'):html.index("</nav>")]
         assert re.findall(r'aria-current="page">([^<]+)<', nav) == ["Design my agent"], path
         row = html[html.index('aria-label="Two ways to get a design"'):]
-        row = row[:row.index("</p>")]
+        row = row[:row.index("</nav>")]
         assert 'href="/finder"' in row and 'href="/architect"' in row and f'href="{path}" aria-current="page"' in row
 
 
@@ -61,12 +61,13 @@ def test_empty_site_is_still_a_product_page(settings):
     assert "No blueprints published yet" in html and 'class="hero bp-hero"' in html and 'href="/finder"' in html
 
 
-def test_detail_flow_is_a_canvas_of_node_cards(settings):
+def test_the_detail_page_draws_its_parts_with_numbered_steps(settings):
     build_release(settings)
     html = TestClient(create_app(settings), base_url="http://blueprints.localhost").get("/b/support-agent").text
-    block = html[html.index('class="flow-canvas canvas"'):]
-    block = block[:block.index("</ol>")]
-    assert block.count('class="node"') >= 2 and " in / " in block
+    figure = html[html.index('class="arch canvas"'):html.index("</figure>")]
+    steps = html[html.index('class="path"'):]
+    assert figure.count("<circle") >= 5 and figure.count('class="n model"') >= 2 and 'class="n human"' in figure
+    assert steps[:steps.index("</ol>")].count("<li>") >= 5
 
 
 def test_every_topology_has_its_own_thumbnail():
@@ -87,13 +88,11 @@ def test_filter_bar_may_wrap_rather_than_push_the_page_sideways():
     assert "nowrap" not in "".join(m for m in __import__("re").findall(r"\.filter-bar\s*\{([^}]*)\}", css))
 
 
-def test_the_flow_canvas_scrolls_sideways_instead_of_wrapping_so_no_connector_dangles():
+def test_the_diagram_scrolls_inside_its_box_on_a_phone():
     import re
     from pathlib import Path
     css = (Path(__file__).resolve().parent.parent / "web" / "static" / "themes" / "blueprints" / "theme.css").read_text(encoding="utf-8")
-    rule = re.search(r"\.flow-canvas\s*\{([^}]*)\}", css).group(1)
-    assert "flex-wrap: nowrap" in rule and "overflow-x: auto" in rule
-    assert re.search(r"\.flow-canvas \.node\s*\{[^}]*flex:\s*none", css)
+    assert re.search(r"\.scroll\s*\{[^}]*overflow-x:\s*auto", css) and re.search(r"\.arch \.scroll svg\s*\{[^}]*min-width: \d+px", css)
 
 
 def test_the_architect_questions_are_compact():

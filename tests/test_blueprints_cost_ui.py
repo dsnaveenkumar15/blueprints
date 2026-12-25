@@ -83,7 +83,7 @@ def test_detail_page_embeds_slider_data_that_cannot_close_its_script_block(setti
     build_release(settings, extra=[evil])
     c = client(settings)
     html = c.get("/b/evil-one").text
-    assert '<script src="/static/blueprints-cost.js"></script>' in html
+    assert '<script src="/static/blueprints-cost.js?v=2"></script>' in html
     assert 'id="cost-data" type="application/json"' in html and 'id="volume"' in html and 'id="scale"' in html
     block = html.split('id="cost-data" type="application/json">')[1].split("</script>")[0]
     assert json.loads(block)["complete"] is True and "<" not in block

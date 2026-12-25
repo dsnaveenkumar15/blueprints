@@ -4,7 +4,8 @@ capacity, write the decision record, check and fix until the linter and the cons
 paid review that also attacks the design. A visitor who asked to see the draft approves, changes or stops it between
 the last clean check and that review: the graph pauses there and continues from its checkpoint. Code nodes compute;
 model nodes go through the gateway. Every node reports to `emit`, which powers the live trace. A model step that fails
-or runs out of budget ends the run "Not ready" with the reason; it never crashes the run."""
+is tried once more; if it fails again the run ends with the best design it has, or with a starting point made by rules
+(fallback.py). A run never crashes and never claims a pass it did not get."""
 import hashlib
 import json
 import time
@@ -14,7 +15,7 @@ from typing import Callable, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from blueprints.architect import alternatives, candidates, consistency, coverage, fix, record, review
+from blueprints.architect import alternatives, budget, candidates, consistency, coverage, fallback, fix, record, review
 from blueprints.architect.capacity import capacity
 from blueprints.architect.ground import ground
 from blueprints.architect.llm import StepFailed
@@ -24,10 +25,11 @@ from blueprints.diagram import to_mermaid
 from core.agent import tracing
 from core.agent.gateway import BudgetExceeded
 
-GRAPH_VERSION = 1           # raise it whenever a node or a state field changes: checkpoints of another version are not used
+GRAPH_VERSION = 2           # raise it whenever a node or a state field changes: checkpoints of another version are not used
 MAX_FIX_ROUNDS = 4
 MAX_REVIEW_ROUNDS = 3
 MAX_COVERAGE_ROUNDS = 2     # the times a missing must-have is sent to the fix step; after that it is listed as not shown
+MAX_COST_ROUNDS = 2         # the times a cost over budget is sent to the fix step; after that code picks cheaper models
 MAX_CHANGES = 2             # the changes a visitor may ask for while approving the draft
 STEP_ERRORS = (BudgetExceeded, RuntimeError, StepFailed)
 NODES = ("musthaves", "decide", "ground", "candidates", "capacity", "record", "check", "fix", "approve", "change", "review", "finish")
@@ -57,6 +59,9 @@ class State(TypedDict, total=False):
     review_rounds: int
     best: dict | None
     best_pass: dict | None
+    top: dict | None
+    cost_rounds: int
+    fallback: str | None
     note: str
     ask_approval: bool
     approved: bool
@@ -76,6 +81,7 @@ class Context:
     entry_for: Callable = lambda _id: None
     patterns: list = field(default_factory=list)
     clock: Callable[[], float] = time.time
+    retry_wait_s: float = 0.0
 
 
 def _reason(exc: Exception) -> str:
@@ -84,6 +90,29 @@ def _reason(exc: Exception) -> str:
     if isinstance(exc, StepFailed):
         return str(exc) or "the model returned invalid output twice"
     return "the model service failed"
+
+
+def _again(ctx: Context, fn, *args):
+    """A failed step gets one more try after a short wait: most provider errors last seconds. Spent budgets do not come back."""
+    try:
+        return fn(*args)
+    except BudgetExceeded:
+        raise
+    except (RuntimeError, StepFailed) as first:
+        ctx.emit("info", {"text": f"That step failed ({_reason(first)}). Trying once more."})
+        time.sleep(ctx.retry_wait_s)
+        try:
+            return fn(*args)
+        except StepFailed:
+            raise
+        except RuntimeError:
+            raise first from None
+
+
+def _rank(r: dict) -> list:
+    """Orders reviewed versions: a pass first, then fewer blocking findings, then the weakest area, then the total."""
+    scores = list(r["scores"].values())
+    return [r["passed"], -sum(f["blocking"] for f in r["findings"]), min(scores), sum(scores)]
 
 
 def _timed(ctx: Context, name: str, fn):
@@ -136,6 +165,7 @@ def build_graph(ctx: Context, checkpointer=None):
         d = decide(state["brief"]["profile"])
         ctx.emit("info", {"text": f"Topology {d['topology']}; {len(d['mandatory'])} mandatory control(s)"})
         return {"decision": d, "fix_rounds": 0, "review_rounds": 0, "problems": [], "check_open": 0, "note": "", "review": None, "best": None, "best_pass": None,
+                "top": None, "cost_rounds": 0, "fallback": None,
                 "alternatives": alternatives.from_decision(d)}
 
     def ground_node(state):
@@ -151,12 +181,14 @@ def build_graph(ctx: Context, checkpointer=None):
             topology = previous["topology"]               # a refine keeps the design's shape unless the rules now forbid it
         ctx.emit("candidate", {"topology": topology, "status": "drafting"})
         try:
-            body = candidates.draft(gw, topology, state["brief"], d, state["grounding"], previous, state.get("instruction"),
-                                    state.get("requirements"))
+            body = _again(ctx, candidates.draft, gw, topology, state["brief"], d, state["grounding"], previous,
+                          state.get("instruction"), state.get("requirements"))
         except STEP_ERRORS as exc:
             note = _reason(exc)
             ctx.emit("candidate", {"topology": topology, "status": "failed", "reason": note})
-            return {"note": note, "body": None}
+            ready = next(iter(state["grounding"]["references"]), None)
+            start = previous or fallback.starting_point(ready and ready["blueprint"], state["brief"], d)
+            return {"note": note, "body": start, "fallback": None if start is None else "" if previous else ready["title"]}
         s = candidates.score(body, ctx.lint_context, ctx.pricing, ctx.clock())
         ctx.emit("candidate", {**s, "status": "scored"})
         return {"body": body, "scores": [s], "chosen_alt": topology != d["topology"]}
@@ -168,18 +200,28 @@ def build_graph(ctx: Context, checkpointer=None):
 
     def record_node(state):
         try:
-            rec = record.write(gw, state["body"], state["capacity"], state["alternatives"], state.get("assumptions") or [],
-                              state.get("requirements"))
+            rec = _again(ctx, record.write, gw, state["body"], state["capacity"], state["alternatives"], state.get("assumptions") or [],
+                         state.get("requirements"))
         except STEP_ERRORS as exc:          # a missing record is a check problem the fix loop can address
             return {"record": None, "note": _reason(exc)} if isinstance(exc, BudgetExceeded) else {"record": None}
         return {"record": rec}
 
     def check_node(state):
-        body = state["body"]
-        cap = capacity(body, ctx.pricing, ctx.clock())
+        body, rec, now, cost_rounds = state["body"], state.get("record"), ctx.clock(), state.get("cost_rounds", 0)
+        over = _safe(budget.gap, body, ctx.pricing, now)
+        if over and cost_rounds >= MAX_COST_ROUNDS:
+            fitted = _safe(budget.fit, body, ctx.pricing, now)
+            if fitted:
+                body, over = fitted[0], None
+                if rec:
+                    rec = {**rec, "trade_offs": [*rec["trade_offs"][:8 - min(3, len(fitted[1]))], *fitted[1][:3]]}
+                ctx.emit("info", {"text": f"Code chose cheaper models for {len(fitted[1])} part(s) to meet the budget"})
+        cap = capacity(body, ctx.pricing, now)
         checks = (consistency.lint_problems(body, ctx.lint_context, bool(state.get("chosen_alt")))
-                  + consistency.check(body, state.get("record"), cap, None, ctx.lint_context, ctx.pricing, ctx.clock()))
-        gaps = coverage.missing(state.get("musthaves") or [], body, state.get("record"))
+                  + consistency.check(body, rec, cap, None, ctx.lint_context, ctx.pricing, ctx.clock()))
+        if over and cost_rounds < MAX_COST_ROUNDS:
+            checks, cost_rounds = [*checks, budget.problem(over)], cost_rounds + 1
+        gaps = coverage.missing(state.get("musthaves") or [], body, rec)
         rounds = state.get("coverage_rounds", 0)
         extra = []
         if gaps and rounds < MAX_COVERAGE_ROUNDS:
@@ -187,16 +229,16 @@ def build_graph(ctx: Context, checkpointer=None):
         checks = checks + extra
         ctx.emit("check", {"problems": len(checks), "rules": sorted({c["rule"] for c in checks})[:12],
                            "first": [f"{c['path']}: {c['message'][:110]}" for c in checks[:3]]})
-        out = {"capacity": cap, "problems": fix.from_checks(checks), "check_open": len(checks),
+        out = {"body": body, "record": rec, "cost_rounds": cost_rounds, "capacity": cap, "problems": fix.from_checks(checks), "check_open": len(checks),
                "coverage_rounds": rounds, "uncovered": [g["text"] for g in gaps]}
         if not checks:
-            out["best"] = {"body": body, "record": state.get("record")}
+            out["best"] = {"body": body, "record": rec}
         return out
 
     def fix_node(state):
         try:
-            body, rec = fix.run(gw, state["body"], state.get("record"), state["problems"], state["brief"], state["body"]["topology"],
-                                state["grounding"]["limits"], state.get("requirements"))
+            body, rec = _again(ctx, fix.run, gw, state["body"], state.get("record"), state["problems"], state["brief"],
+                               state["body"]["topology"], state["grounding"]["limits"], state.get("requirements"))
         except STEP_ERRORS as exc:
             return {"note": _reason(exc), "fix_rounds": state["fix_rounds"] + 1}
         ctx.emit("info", {"text": f"Fix round {state['fix_rounds'] + 1}: addressed {len(state['problems'])} problem(s)"})
@@ -231,25 +273,33 @@ def build_graph(ctx: Context, checkpointer=None):
         return {**out, "body": body, "record": rec, "change_note": "This draft was reworked for your last change. Check it before you approve."}
 
     def review_node(state):
+        over = _safe(budget.gap, state["body"], ctx.pricing, ctx.clock())
         try:
-            r = review.run(gw, state["body"], state["record"], state["capacity"], state.get("assumptions") or [])
+            r = _again(ctx, review.run, gw, state["body"], state["record"], state["capacity"], state.get("assumptions") or [], over)
         except STEP_ERRORS as exc:
             return {"note": _reason(exc), "review_rounds": state["review_rounds"] + 1}
         ctx.emit("review", {"scores": r["scores"], "passed": r["passed"], "round": state["review_rounds"] + 1,
                             "attacks": len(r["attacks"])})
         out = {"review": r, "review_rounds": state["review_rounds"] + 1,
                "problems": [] if r["clean"] else review.problems(r), "fix_rounds": 0}
-        kept = state.get("best_pass")
-        if r["passed"] and (kept is None or r["clean"] or not kept["review"]["clean"]):
+        kept, top = state.get("best_pass"), state.get("top")
+        if top is None or _rank(r) >= _rank(top["review"]):
+            out["top"] = {"body": state["body"], "record": state["record"], "review": r}
+        if r["passed"] and not over and (kept is None or r["clean"] or not kept["review"]["clean"]):
             out["best_pass"] = {"body": state["body"], "record": state["record"], "review": r, "round": state["review_rounds"] + 1}
         return out
 
     def finish_node(state):
         r = state.get("review") or None
-        # a pass needs clean linter and consistency checks and a passing review; high attacks left open are residual risks
-        passed = bool(state.get("body")) and not state.get("note") and not state.get("check_open") and bool(r and r["passed"])
-        best, kept = state.get("best"), state.get("best_pass")
-        chosen = best if (not passed and best) else {"body": state.get("body"), "record": state.get("record")}
+        now = ctx.clock()
+        over = _safe(budget.gap, state["body"], ctx.pricing, now) if state.get("body") else None
+        # a pass needs clean checks, a cost inside the budget and a passing review; high attacks left open are residual risks
+        passed = not over and bool(state.get("body")) and not state.get("note") and not state.get("check_open") and bool(r and r["passed"])
+        best, kept, top = state.get("best"), state.get("best_pass"), state.get("top")
+        chosen = {"body": state.get("body"), "record": state.get("record")} if passed else top or best or {
+            "body": state.get("body"), "record": state.get("record")}
+        if not passed and top:                       # the best version the review saw, with the review that belongs to it
+            r = top["review"]
         earlier = False
         if not passed and kept:                      # a version that already passed review beats a later one that did not
             chosen, r, passed, earlier = kept, kept["review"], True, True
@@ -259,20 +309,27 @@ def build_graph(ctx: Context, checkpointer=None):
                       "version is shown.")
         elif passed:
             reason = "Passed the linter, the consistency checks and the architect review (which also attacked the design)."
+        elif state.get("fallback"):
+            reason = (f"The AI model could not draft a design ({state['note']}). This starting point was made by fixed rules from the ready "
+                      f"design {state['fallback']}. Start again later for a design of your own.")
+        elif state.get("fallback") == "":
+            reason = f"The change could not be made ({state['note']}). This is your earlier design."
         elif state.get("note"):
             reason = f"Stopped early: {state['note']}."
+        elif over and r and r["passed"]:
+            reason = "The architect review passed, but the design costs more than the budget."
         elif r and not r["passed"] and state.get("review_rounds", 0) >= MAX_REVIEW_ROUNDS:
-            reason = "The architect review did not pass after three rounds."
+            reason = "The architect review still has open points after three rounds. This is the best version it saw."
         elif state.get("check_open"):
             reason = f"{state['check_open']} check problem(s) remained after the fix rounds."
         else:
             reason = "The architect review did not pass."
         if state.get("uncovered"):
             reason += " Not shown in the design: " + " ".join(state["uncovered"])
-        now = ctx.clock()
         result = {"verdict": "passed" if passed else "not_ready", "reason": reason, "brief": state["brief"],
                   "assumptions": state.get("assumptions") or [], "blueprint": body, "record": chosen.get("record"),
-                  "variant": None, "variant_cost": None,
+                  "variant": None, "variant_cost": None, "fallback": state.get("fallback") or None, "check_open": state.get("check_open") or 0,
+                  "budget_gap": _safe(budget.gap, body, ctx.pricing, now) if body else None,
                   "capacity": _safe(capacity, body, ctx.pricing, now) if body else None,
                   "cost": _safe(estimate, body, ctx.pricing, now) if body else None,
                   "diagram": _safe(to_mermaid, body, default="") if body else "",

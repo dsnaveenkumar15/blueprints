@@ -1,0 +1,278 @@
+{
+  "id": "code-review-agent",
+  "version": 2,
+  "short": "Code review",
+  "notes": {
+    "when": "one job splits into parts that can be checked at the same time",
+    "goal": "Find real problems in a change before a person reviews it",
+    "users": "Developers; a reviewer releases the comments",
+    "value": "Real findings accepted; review time",
+    "wrong": "Noise: developers stop reading comments",
+    "avoid": "Small team, or tests already catch most problems",
+    "state": "Queue of jobs and draft comments",
+    "availability": "99%: a late review blocks nobody",
+    "blast": "A wrong comment in the queue; it cannot change code",
+    "final": "A human reviewer, before comments appear",
+    "residency": "Code stays in the company network",
+    "retention": "Drafts 30 days, comments stay with the change",
+    "rules": "Rules for source code and secrets",
+    "degraded": "Normal human review; jobs wait",
+    "rto": "1 day",
+    "rpo": "None: a review can run again",
+    "back": "Turn off the trigger",
+    "rerun": "Every prompt or model change",
+    "drift": "Fewer comments accepted",
+    "effort": "4 to 6 weeks",
+    "team": "2 engineers",
+    "undo": "Nothing",
+    "lockin": "Low; tied to one code host",
+    "first": "One repository, comments seen by reviewers only"
+  },
+  "style": "Event-driven: workers behind a queue",
+  "nomicro": "One kind of worker does all parts",
+  "patterns": [
+    {
+      "use": true,
+      "why": "Around the model and the code host. Jobs wait while it is open"
+    },
+    {
+      "use": true,
+      "why": "3 tries per part. One failed part does not stop the others"
+    },
+    {
+      "use": true,
+      "why": "Id of the change, so comments appear once"
+    },
+    {
+      "use": true,
+      "why": "Each pull request is a job"
+    },
+    {
+      "use": false,
+      "why": "A lost comment can be made again"
+    },
+    {
+      "use": false,
+      "why": "Nothing has to be undone"
+    },
+    {
+      "use": true,
+      "why": "At most 7 parts at the same time per change"
+    },
+    {
+      "use": true,
+      "why": "Files that did not change are not reviewed again"
+    },
+    {
+      "use": false,
+      "why": "A late review is fine"
+    },
+    {
+      "use": true,
+      "why": "Before comments are posted"
+    },
+    {
+      "use": true,
+      "why": "Code host behind an adapter"
+    },
+    {
+      "use": true,
+      "why": "For each repository"
+    }
+  ],
+  "data": [
+    "None: it reads the change and the files around it",
+    "None",
+    "None",
+    "None",
+    "One file or one concern per part",
+    "A read token for this repository only",
+    "Postgres: jobs and draft comments",
+    "Results per file version",
+    "None between reviews"
+  ],
+  "technology": [
+    "LangGraph: starts the parts in parallel and joins them",
+    "Webhook receiver and Python workers",
+    "Code host API. Reading and commenting use separate tokens",
+    "LiteLLM gateway: limits per change, cost",
+    "Short-lived app token per repository",
+    "Amazon SQS with a dead-letter queue",
+    "Workers that start for each job",
+    "OpenTelemetry, one trace per pull request",
+    "One repository, then more"
+  ],
+  "decisions": [
+    {
+      "topic": "Split the work",
+      "chosen": "A lead model plans, workers review in parallel",
+      "instead": "One long prompt with everything",
+      "why": "Large changes do not fit well, and one mistake would spoil the whole review"
+    },
+    {
+      "topic": "Limit of parts",
+      "chosen": "At most 7 per change",
+      "instead": "As many as the plan wants",
+      "why": "Cost per change stays under 16 cents"
+    },
+    {
+      "topic": "Who posts comments",
+      "chosen": "A maintainer releases them",
+      "instead": "The agent posts directly",
+      "why": "Many weak comments, and developers stop reading"
+    },
+    {
+      "topic": "Search or read",
+      "chosen": "Read the change and nearby files",
+      "instead": "A search index of all code",
+      "why": "The change says which files matter. An index is old after each merge"
+    },
+    {
+      "topic": "Models",
+      "chosen": "Large for the plan, mid-size for the parts",
+      "instead": "Large everywhere",
+      "why": "The parts are 82% of the cost"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cust",
+      "col": 0,
+      "row": 1,
+      "kind": "tool",
+      "name": "Code host",
+      "note": "a new pull request"
+    },
+    {
+      "id": "api",
+      "col": 1,
+      "row": 1,
+      "kind": "code",
+      "name": "Queue and worker",
+      "note": "one job per change"
+    },
+    {
+      "id": "plan",
+      "col": 2,
+      "row": 1,
+      "kind": "model",
+      "name": "Review planner",
+      "note": "large model"
+    },
+    {
+      "id": "rev",
+      "col": 3,
+      "row": 0,
+      "kind": "model",
+      "name": "File reviewers",
+      "note": "mid-size, up to 7"
+    },
+    {
+      "id": "merge",
+      "col": 3,
+      "row": 1,
+      "kind": "code",
+      "name": "Join results",
+      "note": "removes doubles"
+    },
+    {
+      "id": "gate",
+      "col": 3,
+      "row": 2,
+      "kind": "human",
+      "name": "Comment approval",
+      "note": "maintainer"
+    },
+    {
+      "id": "repo",
+      "col": 4,
+      "row": 0,
+      "kind": "tool",
+      "name": "Repository",
+      "note": "read only"
+    },
+    {
+      "id": "post",
+      "col": 4,
+      "row": 2,
+      "kind": "tool",
+      "name": "Comments",
+      "note": "posted once"
+    }
+  ],
+  "edges": [
+    [
+      "cust",
+      "api",
+      1
+    ],
+    [
+      "api",
+      "plan",
+      2
+    ],
+    [
+      "plan",
+      "rev",
+      3
+    ],
+    [
+      "rev",
+      "repo",
+      3
+    ],
+    [
+      "rev",
+      "merge",
+      4
+    ],
+    [
+      "merge",
+      "gate",
+      5
+    ],
+    [
+      "gate",
+      "post",
+      6
+    ]
+  ],
+  "steps": [
+    "A pull request becomes a job in the queue.",
+    "The planner splits the change into at most 7 parts.",
+    "Reviewers read the files and work at the same time.",
+    "Code joins the findings and removes doubles.",
+    "A maintainer keeps the useful comments.",
+    "The comments are posted once, with a link to the plan step."
+  ],
+  "strip": [
+    "Model gateway",
+    "Limit per change",
+    "Tracing and cost",
+    "Off switch"
+  ],
+  "run": {
+    "bad-plan": {
+      "alert": "A changed file without a review part",
+      "action": "Add the file by hand, add the case to the tests"
+    },
+    "noisy-comments": {
+      "alert": "Fewer than half of the comments accepted",
+      "action": "Post only high-severity findings, check the last prompt change"
+    },
+    "runaway-fanout": {
+      "alert": "The limit of 7 is reached often",
+      "action": "Look at the size of the changes, not only at the limit"
+    }
+  },
+  "rollout": [
+    "One repository, only reviewers see comments",
+    "Maintainers can release comments",
+    "Ten repositories",
+    "All, each team can turn it off"
+  ],
+  "risks": [
+    "Reviewers trust it and read less. Keep the normal review rule",
+    "Text inside code can give orders to the model. It has no right to change code"
+  ]
+}

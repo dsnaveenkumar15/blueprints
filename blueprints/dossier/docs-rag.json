@@ -1,0 +1,277 @@
+{
+  "id": "docs-rag",
+  "version": 2,
+  "short": "Document Q&A",
+  "notes": {
+    "when": "people only need answers from documents, with the source",
+    "goal": "Find the right answer in the documentation, with its source",
+    "users": "Employees or developers who read the docs",
+    "value": "Time to an answer; questions that reach a person",
+    "wrong": "Someone follows a wrong instruction",
+    "avoid": "Documents are old or nobody owns them",
+    "state": "Only the search index; no user memory",
+    "availability": "99.5%",
+    "blast": "A wrong text answer; it cannot change anything",
+    "final": "The reader, who sees the source",
+    "residency": "Index beside the documents",
+    "retention": "Questions 30 days, without names",
+    "rules": "Access rights of the source documents",
+    "degraded": "Plain document search still works",
+    "rto": "4 hours",
+    "rpo": "None: the index is built again",
+    "back": "Previous index and prompt, one switch",
+    "rerun": "Every documentation release",
+    "drift": "More answers without a source",
+    "effort": "3 to 4 weeks",
+    "team": "1 to 2 engineers, 1 docs owner",
+    "undo": "Nothing",
+    "lockin": "Low; a new embedding model means a new index",
+    "first": "One product area, one team"
+  },
+  "style": "Modular monolith plus one index worker",
+  "nomicro": "Two parts are enough for one team",
+  "patterns": [
+    {
+      "use": true,
+      "why": "Around the model. While open, plain search results are shown"
+    },
+    {
+      "use": true,
+      "why": "One more try, because a person waits"
+    },
+    {
+      "use": false,
+      "why": "It only reads"
+    },
+    {
+      "use": true,
+      "why": "Only to rebuild the index"
+    },
+    {
+      "use": false,
+      "why": "No change has to reach another system"
+    },
+    {
+      "use": false,
+      "why": "There are no steps to undo"
+    },
+    {
+      "use": true,
+      "why": "Rebuilding the index cannot slow down questions"
+    },
+    {
+      "use": true,
+      "why": "Equal questions get the saved answer until the next release"
+    },
+    {
+      "use": true,
+      "why": "A second small model that passed the same tests"
+    },
+    {
+      "use": false,
+      "why": "The reader checks the source"
+    },
+    {
+      "use": true,
+      "why": "Search and model sit behind small adapters"
+    },
+    {
+      "use": true,
+      "why": "Falls back to plain search"
+    }
+  ],
+  "data": [
+    "Hybrid, with a better question first, reranking and a source check",
+    "Postgres with pgvector (HNSW index)",
+    "bge-m3, self-hosted",
+    "bge-reranker, best 5 of 30",
+    "By heading, about 400 tokens, with page and version",
+    "Filtered by the reader's groups before the search",
+    "Postgres: questions and feedback",
+    "Redis: answers, cleared at each release",
+    "None"
+  ],
+  "technology": [
+    "LangGraph, kept small: two fixed steps",
+    "FastAPI, answers are streamed",
+    "None, it only searches",
+    "LiteLLM gateway: limits, cost, backup model",
+    "Company login (OpenID Connect)",
+    "Postgres job table",
+    "Managed containers that grow with the load",
+    "OpenTelemetry, one trace per question with search scores",
+    "New index beside the old one, then switch"
+  ],
+  "decisions": [
+    {
+      "topic": "Fixed steps or an agent",
+      "chosen": "Fixed steps: rewrite, search, answer, check",
+      "instead": "An agent that searches as long as it wants",
+      "why": "5 seconds leave no room for loops, and the cost stays known"
+    },
+    {
+      "topic": "How to search",
+      "chosen": "Words and meaning together",
+      "instead": "Meaning only",
+      "why": "Product names and error codes need exact words"
+    },
+    {
+      "topic": "Wrong claims",
+      "chosen": "Code removes sentences without a source",
+      "instead": "Ask the model to be careful",
+      "why": "Code can be tested, a request to a model cannot"
+    },
+    {
+      "topic": "Number of passages",
+      "chosen": "The best 5, about 2,600 tokens",
+      "instead": "8 or more",
+      "why": "More passages went over the budget and add noise"
+    },
+    {
+      "topic": "Vector database",
+      "chosen": "Postgres with pgvector",
+      "instead": "A separate product",
+      "why": "Fine up to a few million pieces. Change it when search takes over 200 ms"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cust",
+      "col": 0,
+      "row": 1,
+      "kind": "person",
+      "name": "Reader",
+      "note": "asks a question"
+    },
+    {
+      "id": "api",
+      "col": 1,
+      "row": 1,
+      "kind": "code",
+      "name": "Docs API",
+      "note": "login, limit, cache"
+    },
+    {
+      "id": "rewrite",
+      "col": 2,
+      "row": 1,
+      "kind": "model",
+      "name": "Query rewriter",
+      "note": "small model"
+    },
+    {
+      "id": "search",
+      "col": 3,
+      "row": 0,
+      "kind": "code",
+      "name": "Hybrid search",
+      "note": "words, meaning, rerank"
+    },
+    {
+      "id": "answer",
+      "col": 3,
+      "row": 2,
+      "kind": "model",
+      "name": "Answer writer",
+      "note": "small model"
+    },
+    {
+      "id": "index",
+      "col": 4,
+      "row": 0,
+      "kind": "data",
+      "name": "Docs index",
+      "note": "Postgres + pgvector"
+    },
+    {
+      "id": "ingest",
+      "col": 4,
+      "row": 1,
+      "kind": "code",
+      "name": "Index worker",
+      "note": "at each docs release"
+    },
+    {
+      "id": "check",
+      "col": 4,
+      "row": 2,
+      "kind": "code",
+      "name": "Source check",
+      "note": "no source, no sentence"
+    }
+  ],
+  "edges": [
+    [
+      "cust",
+      "api",
+      1
+    ],
+    [
+      "api",
+      "rewrite",
+      2
+    ],
+    [
+      "rewrite",
+      "search",
+      3
+    ],
+    [
+      "search",
+      "index",
+      3
+    ],
+    [
+      "ingest",
+      "index",
+      0
+    ],
+    [
+      "search",
+      "answer",
+      4
+    ],
+    [
+      "answer",
+      "check",
+      5
+    ]
+  ],
+  "steps": [
+    "The reader asks. An equal question gets the saved answer.",
+    "A small model turns the question into a good search.",
+    "Search uses words and meaning, and shows only pages the reader may see.",
+    "The best 5 passages go to the answer writer.",
+    "Code removes each sentence without a source. The rest goes to the reader."
+  ],
+  "strip": [
+    "Model gateway",
+    "Rate limit",
+    "Tracing and cost",
+    "Off switch"
+  ],
+  "run": {
+    "wrong-passages": {
+      "alert": "Search scores fall below normal",
+      "action": "Go back to the previous index, then check the last release"
+    },
+    "invented-answer": {
+      "alert": "Many sentences removed by the source check",
+      "action": "Go back to the last prompt, look at ten examples"
+    },
+    "cost-spike": {
+      "alert": "Spend per hour at twice the normal",
+      "action": "Lower the limit per user, find the source of the traffic"
+    }
+  },
+  "rollout": [
+    "One product area, one team",
+    "All areas, with a \"was this right?\" button",
+    "Open to everybody",
+    "Add a new language or source each month"
+  ],
+  "risks": [
+    "Old pages give right-looking wrong answers. Each page needs an owner",
+    "The budget is almost used. The cache must save at least 10%"
+  ]
+}

@@ -102,8 +102,8 @@ def test_detail_shows_the_why_trace_components_failure_modes_and_eval_plan(setti
     build_release(settings)
     r = client(settings).get("/b/support-agent")
     assert r.status_code == 200
-    for text in ("Why this topology", "multiple-task-kinds", "Components", "Failure modes", "Eval plan",
-                 "Threats", "LLM06", "Excessive Agency", "flowchart LR", "seed"):
+    for text in ("Why this topology", "multiple-task-kinds", "Parts and controls", "Failures and recovery", "Quality tests and monitoring",
+                 "Security", "Excessive Agency", "flowchart LR", "seed"):
         assert text in r.text, text
 
 
@@ -121,7 +121,7 @@ def test_a_tool_graded_b_is_recommended_with_no_banner(settings):
 
 
 def test_a_queued_refresh_and_stale_prices_are_flagged_without_hiding_the_blueprint(settings):
-    build_release(settings, refresh=[("docs-rag", "pypi:langgraph has breaking API changes")], now=NOW + 120 * 86400)
+    build_release(settings, refresh=[("docs-rag", "pypi:langgraph has breaking API changes")], now=NOW + 200 * 86400)
     html = client(settings).get("/b/docs-rag").text
     assert "A refresh is queued" in html and "pypi:langgraph has breaking API changes" in html
     assert "Prices may be out of date" in html
@@ -181,5 +181,5 @@ def test_without_radar_surface_the_page_says_why_there_is_no_starter(settings):
     build_release(settings)
     c = client(settings)
     html = c.get("/b/docs-rag").text
-    assert "No starter is offered" in html and "Runnable starter" in html
+    assert "No starter is offered" in html and "Starter code" in html
     assert c.get("/b/docs-rag/starter/app.py").status_code == 404

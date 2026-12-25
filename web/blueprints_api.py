@@ -1,16 +1,17 @@
 """Blueprints live endpoints. Lint, decision and cost are deterministic; Ollama is only ever optional help."""
 import json
-from functools import lru_cache
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
-from blueprints import living
-from blueprints.cost import estimate, load_pricing
+from blueprints import advice, design_page, living
+from blueprints.cost import estimate
 from blueprints.decision import decide
 from blueprints.linter import lint
 from blueprints.models import Blueprint
-from web.blueprints_site import blueprints_only
+from web.blueprints_site import blueprints_only, pricing
 from web.ratelimit import enforce
 from web.security import client_ip
 
@@ -25,11 +26,6 @@ def limited(limiter_name: str):
         state = request.app.state
         enforce(getattr(state, limiter_name), client_ip(request, state.settings.trust_proxy))
     return Depends(check)
-
-
-@lru_cache(maxsize=1)
-def pricing() -> dict:
-    return load_pricing()
 
 
 def lint_context(request: Request) -> dict:
@@ -50,7 +46,6 @@ def judge(blueprint, request: Request, now: float) -> dict:
 
 @router.post("/api/lint-blueprint")
 async def api_lint(request: Request):
-    import time
     enforce(request.app.state.lint_limiter, client_ip(request, request.app.state.settings.trust_proxy))
     raw = await request.body()
     if len(raw) > MAX_BLUEPRINT_BYTES:
@@ -88,7 +83,7 @@ class Notes(BaseModel):
 
 
 class PrefillRequest(BaseModel):
-    text: str = Field(min_length=10, max_length=1000)
+    text: str = Field(min_length=10, max_length=2000)
 
 
 class Prefill(BaseModel):
@@ -131,6 +126,15 @@ def api_finder(request: Request, profile: Profile):
         except (Busy, LLMError):
             notes = None
     return {"profile": plain, "decision": decision, "nearest": near, "notes": notes}
+
+
+@router.post("/api/finder/answer", response_class=HTMLResponse, dependencies=[limited("finder_limiter")])
+def api_finder_answer(request: Request, profile: Profile):
+    """The instant answer as html: fixed rules only, no model, so it always works."""
+    from web.app import render
+    data = request.app.state.blueprints_data
+    brief = advice.brief(profile.model_dump(), data.index()["blueprints"], data.entry, pricing(), time.time())
+    return render(request, "blueprints_answer.html", a=design_page.answer(brief))
 
 
 @router.post("/api/finder/prefill", dependencies=[limited("prefill_limiter")])

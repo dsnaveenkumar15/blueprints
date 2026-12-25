@@ -52,6 +52,9 @@ def estimate(blueprint: dict, pricing: dict, now: float, volume_per_day: int | N
             steps.append({"id": step.get("id"), "model": model_id, "calls": step.get("calls", 1), "usd": None, "latency_s": None,
                           "inputs": None})
             continue
+        long = price.get("long_prompt")               # some models cost more above a prompt size
+        if long and step["input_tokens"] > long["over_tokens"]:
+            price = {**price, **long}
         calls = float(step.get("calls", 1))
         usd = (step["input_tokens"] * price["input_per_mtok"] + step["output_tokens"] * price["output_per_mtok"]) / 1e6 * calls
         seconds = (price["ttft_s"] + step["output_tokens"] / price["tokens_per_s"]) * calls

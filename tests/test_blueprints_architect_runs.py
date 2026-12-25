@@ -27,8 +27,8 @@ def conn(tmp_path):
 
 
 def test_free_models_come_first_only_with_consent():
-    assert runs.roles(CFG, True) == {"bulk": ["free", "paid"], "review": ["strong"]}
-    assert runs.roles(CFG, False) == {"bulk": ["paid"], "review": ["strong"]}
+    assert runs.roles(CFG, True) == {"bulk": ["free", "paid", "strong"], "review": ["strong"]}
+    assert runs.roles(CFG, False) == {"bulk": ["paid", "strong"], "review": ["strong"]}
 
 
 def test_the_free_model_is_dropped_once_todays_free_calls_are_used(conn):
@@ -37,7 +37,7 @@ def test_the_free_model_is_dropped_once_todays_free_calls_are_used(conn):
         runs.STORE.add_event(conn, rid, "usage", {"model": "free"}, time.time())
     cfg = AgentConfig(**{**CFG.__dict__, "free_calls_day": 3})
     gw = runs.make_gateway(cfg, conn, rid, lambda *a: None, scripted_factory({}), True)
-    assert gw.models_by_role["bulk"] == ["paid"]
+    assert gw.models_by_role["bulk"] == ["paid", "strong"]
 
 
 def test_the_run_budget_counts_what_the_clarify_phase_already_spent(conn):

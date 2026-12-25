@@ -1,24 +1,27 @@
 {% extends "blueprints_base.html" %}
+{% from "blueprints_parts.html" import cell %}
 {% block title %}Compare · {{ meta.name }}{% endblock %}
 {% block content %}
+<div class="dma">
 <h1>Compare</h1>
-{% if samples %}
-<div class="samples">
-  <p><b>Try a ready comparison.</b></p>
-  <p class="sample-row">{% for s in samples %}<a class="chip" href="/compare?a={{ s.a }}&amp;b={{ s.b }}"{% if ids.a == s.a and ids.b == s.b %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</p>
-  {% for s in samples if ids.a == s.a and ids.b == s.b %}<p class="sample-note">{{ s.expect }}</p>{% endfor %}
-</div>
-{% endif %}
-<form class="filters" method="get" action="/compare">
-  <label>First <select name="a">{% for b in rows %}<option value="{{ b.id }}"{% if ids.a == b.id %} selected{% endif %}>{{ b.title }}</option>{% endfor %}</select></label>
-  <label>Second <select name="b">{% for b in rows %}<option value="{{ b.id }}"{% if ids.b == b.id or (not ids.b and loop.index == 2) %} selected{% endif %}>{{ b.title }}</option>{% endfor %}</select></label>
-  <button>Compare</button>
+{% if designs | length < 2 %}<p class="muted">{{ "No blueprints published yet." if not designs else "Compare needs two published designs." }}</p>
+{% else %}
+<p>Pick two to four designs. Each one is measured against its own targets.</p>
+<form class="pick" id="pick" method="get" action="/compare" role="group" aria-label="Designs">
+  {% for d in designs %}<label><input type="checkbox" name="d" value="{{ d.id }}"{% if d.on %} checked{% endif %}> {{ d.short }}</label>{% endfor %}
+  <noscript><button>Compare</button></noscript>
+  <label class="only"><input type="checkbox" id="only"> Only differences</label>
 </form>
-{% if pair %}
-<table>
-  <tr><th></th><th><a href="/b/{{ pair[0].id }}">{{ pair[0].title }}</a></th><th><a href="/b/{{ pair[1].id }}">{{ pair[1].title }}</a></th></tr>
-  {% for r in table %}<tr{% if r.differs %} class="differs"{% endif %}><th>{{ r.label }}</th><td class="mono">{{ r.a }}</td><td class="mono">{{ r.b }}</td></tr>{% endfor %}
-</table>
-<p class="muted">Rows that differ are highlighted. Costs use each blueprint's own stated volume.</p>
-{% elif not rows %}<p class="muted">No blueprints published yet.</p>{% else %}<p class="muted">Pick two blueprints.</p>{% endif %}
+<div class="scroll"><table class="cmp" id="cmp">
+<colgroup><col class="k">{% for d in designs %}<col data-d="{{ d.id }}"{% if not d.on %} hidden{% endif %}>{% endfor %}</colgroup>
+<thead><tr><th><span>Click a topic for all its details.</span></th>{% for d in designs %}<th scope="col" data-d="{{ d.id }}"{% if not d.on %} hidden{% endif %}><a href="/b/{{ d.id }}">{{ d.short }}</a>{% if d.when %}<span>Start here when {{ d.when | trim(".") }}.</span>{% endif %}</th>{% endfor %}</tr></thead>
+{% for g in designs[0].groups %}{% set i = loop.index0 %}
+<tbody><tr class="grp"><th scope="row"><button type="button" aria-expanded="false">{{ g.title }}</button></th>{% for d in designs %}{% set x = d.groups[i] %}<td data-d="{{ d.id }}"{% if not d.on %} hidden{% endif %}>{% if x.status %}<span class="st {{ x.status.state }}">{{ x.status.label }}</span>{% endif %}{{ x.fact }}</td>{% endfor %}</tr>
+{% for r in g.rows %}{% set k = loop.index0 %}<tr class="row" hidden><th scope="row">{{ r.label }}<i>{{ r.kind }}</i></th>{% for d in designs %}{% set v = d.groups[i].rows[k].value %}<td data-d="{{ d.id }}"{% if not d.on %} hidden{% endif %}>{{ cell(v) if v else "Not stated" }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>{% endfor %}
+</table></div>
+<p class="key"><b>Met</b>, <b>Tight</b> (over 80% of the limit used) and <b>Missed</b> are against the design's own target. There is no total score, because these designs solve different problems. Each detail says if it is calculated, stated in the design, an assumption or a judgement.</p>
+<script src="/static/blueprints-design.js?v=1"></script>
+{% endif %}
+</div>
 {% endblock %}
