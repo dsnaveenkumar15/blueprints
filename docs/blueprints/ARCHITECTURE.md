@@ -124,8 +124,11 @@ sequenceDiagram
   day, runs per visitor per day, runs at once and a queue.
 - **Shared agent runtime** (`core/agent/`): gateway with budgets, backup model and real cost; run store and runner;
   server-sent events that survive a reload. Visitor keys are salted.
-- **Finished example:** `UPDATE architect_runs SET showcase=1 WHERE id='...'` on a passed run keeps it past seven days and
-  shows a "See a finished example" link on `/architect`. Mark only your own runs: the link makes the design public.
+- **Design history** (`/architect/history`): every finished design, newest first, kept for good (about 35 KB each). The form
+  says so beside the consent box; a visitor who ticks "Keep my design private" gets an unlisted link that is deleted after
+  7 days. The text a visitor wrote is removed after 7 days in both cases. "Hide" and "Show to everyone" on `/admin` change it.
+- **Finished example:** `UPDATE architect_runs SET showcase=1 WHERE id='...'` on a passed run of your own makes it the
+  "See a finished example" link on `/architect`; it is part of the history too.
 
 ### A run always ends with a design
 

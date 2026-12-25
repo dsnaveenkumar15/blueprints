@@ -131,6 +131,15 @@ def test_refine_starts_a_new_run_from_the_previous_design(client):
     assert child["mode"] == "refine" and child["input"]["previous"]["id"] and child["input"]["parent"] == rid
 
 
+@pytest.mark.parametrize("listed", [True, False])
+def test_a_new_version_is_public_only_when_its_design_is(client, listed):
+    rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True, "listed": listed}, "new", "y", time.time())
+    runs.STORE.finish(client.conn, rid, "passed", finished(), None, time.time())
+    assert ("The new version is also kept in" in client.get(f"/architect/r/{rid}").text) is listed
+    r = client.post(f"/api/architect/runs/{rid}/refine", json={"instruction": "budget $300 a month"}, headers=H)
+    assert runs.STORE.get_run(client.conn, r.json()["id"])["input"]["listed"] is listed
+
+
 def test_a_refine_keeps_the_visitors_description_for_the_designer(client):
     rid = runs.STORE.create_run(client.conn, {"phase": "design", "consent": True, "description": "No email, ever."}, "new", "y", time.time())
     runs.STORE.finish(client.conn, rid, "passed", finished(), None, time.time())

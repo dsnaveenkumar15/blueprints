@@ -39,6 +39,16 @@ def test_the_box_is_off_by_default_and_reaches_the_run(client):  # noqa: F811
         assert runs.STORE.get_run(client.conn, rid)["input"]["approval"] is stored
 
 
+def test_the_form_says_a_design_is_public_and_offers_to_keep_it_private(client):  # noqa: F811
+    html = client.get("/architect").text
+    assert "where everyone can read it" in html and "checked" not in html[html.index('id="arch-private"'):][:40]
+    assert 'listed: !document.getElementById("arch-private").checked' in client.get("/static/blueprints-architect.js").text
+    for extra, stored in (({}, False), ({"listed": True}, True)):                       # a page from before this change never makes a design public
+        client.conn.execute("DELETE FROM architect_runs")
+        rid = client.post("/api/architect/runs", json={"description": "x", "consent": True, **extra}, headers=H).json()["id"]
+        assert runs.STORE.get_run(client.conn, rid)["input"]["listed"] is stored
+
+
 def test_the_page_shows_the_draft_and_three_decisions(client):  # noqa: F811
     page = client.get(f"/architect/r/{paused(client)}").text
     for text in ("Refunds &lt;b&gt;x&lt;/b&gt;", "Answers and refunds.", "router", "$1,234.50", "budget $2,000", "4.2 s", "target 5.0 s",

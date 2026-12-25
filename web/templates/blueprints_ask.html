@@ -5,7 +5,7 @@
 <h1>Design my agent</h1>
 <p>Describe your system. Get an answer from fixed rules in a second, or a full design from an AI agent in about 10 minutes.</p>
 <nav class="ways" aria-label="Two ways to get a design">{% for href, label in [("/finder", "Find a ready design"), ("/architect", "Get a new design from an AI agent")] %}<a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-{% if way == "agent" and not available %}<p class="notice">The AI agent is not taking new designs right now: today's limit is used up. It opens again at midnight UTC. Until then: <a href="/finder">get the instant answer</a>{% for f in finished %} or <a href="/architect/r/{{ f.id }}">see a finished design</a>{% endfor %}.</p>{% endif %}
+{% if way == "agent" and not available %}<p class="notice">The AI agent is not taking new designs right now: today's limit is used up. It opens again at midnight UTC. Until then: <a href="/finder">get the instant answer</a>{% for f in finished %} or <a href="/architect/r/{{ f.id }}">see a finished design</a>{% endfor %} or <a href="/architect/history">read the design history</a>.</p>{% endif %}
 <form class="ask" id="{{ "finder-form" if way == "find" else "arch-form" }}" data-way="{{ way }}">
   <div><label class="q" for="ask-text">What should the system do?</label>
   <textarea id="ask-text" name="text" maxlength="2000"{% if way == "agent" %} required{% endif %} placeholder="Who uses it, what it does, what it may change, and what it must never do."></textarea></div>
@@ -26,9 +26,10 @@
     <div class="ticks" role="group" aria-label="The task"><b>The task</b>{% for name, label in [("open_ended", "is open-ended"), ("parallelizable", "splits into parallel parts"), ("knowledge", "needs documents"), ("quality_critical", "needs very high quality")] %}<label><input type="checkbox" name="{{ name }}"> {{ label }}</label>{% endfor %}</div>
     <p class="go"><button type="submit">Get the answer</button><button type="button" class="btn-quiet" id="ask-prefill">Fill the fields from my text</button><span class="muted">About one second. Fixed rules, no AI model.</span></p>
   {% else %}
-    <label class="arch-consent"><input type="checkbox" id="arch-consent" required> <span>{% if free_model %}This description is not confidential. This demo uses a free model whose provider may keep and learn from what you send.{% else %}Please do not include confidential details. Your description goes to AI model providers that are set not to keep or train on it, and the site owner can read it for seven days.{% endif %}</span></label>
+    <label class="arch-consent"><input type="checkbox" id="arch-consent" required> <span>{% if free_model %}This description is not confidential. This demo uses a free model whose provider may keep and learn from what you send.{% else %}Please do not include confidential details. Your description goes to AI model providers that are set not to keep or train on it, and the site owner can read it for seven days.{% endif %} The finished design is kept in <a href="/architect/history">Design history</a>, where everyone can read it.</span></label>
+    <label class="arch-consent"><input type="checkbox" id="arch-private"> <span>Keep my design private. It is not listed, only its link opens it, and it is deleted after 7 days.</span></label>
     <label class="arch-consent"><input type="checkbox" id="arch-approval"> <span>Show me the draft before the final review. You can then approve it, ask for up to two changes, or stop.</span></label>
-    <p class="go"><button type="submit"{% if not available %} disabled{% endif %}>Design it</button>{% for f in finished %}<a class="btn btn-quiet" href="/architect/r/{{ f.id }}">See a finished example</a>{% endfor %}<span class="muted">About 10 minutes. {{ per_day }} design{{ "s" if per_day != 1 }} a day.</span></p>
+    <p class="go"><button type="submit"{% if not available %} disabled{% endif %}>Design it</button>{% for f in finished %}<a class="btn btn-quiet" href="/architect/r/{{ f.id }}">See a finished example</a>{% endfor %}<a class="btn btn-quiet" href="/architect/history">Design history</a><span class="muted">About 10 minutes. {{ per_day }} design{{ "s" if per_day != 1 }} a day.</span></p>
   {% endif %}
     <p id="ask-status" class="notice" role="alert" hidden></p>
   </div>
@@ -38,5 +39,5 @@
 <ol class="flow">{% for title, text in how %}<li><h3>{{ title }}</h3><p>{{ text }}</p></li>{% endfor %}</ol>
 </div>
 <script src="/static/blueprints-ask.js?v=1"></script>
-{% if way == "agent" %}<script src="/static/blueprints-architect.js?v=3"></script>{% endif %}
+{% if way == "agent" %}<script src="/static/blueprints-architect.js?v=4"></script>{% endif %}
 {% endblock %}

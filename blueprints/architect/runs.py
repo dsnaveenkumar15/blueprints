@@ -1,5 +1,6 @@
 # blueprints/architect/runs.py
-"""Architect runs: the shared run store under the 'architect' prefix (kept 7 days; a waiting run holds its visitor),
+"""Architect runs: the shared run store under the 'architect' prefix (kept 7 days, or for good in the Design history;
+a waiting run holds its visitor),
 the two phases (clarify, then design), a gateway per run with its budgets, and what happens to runs a restart cut off
 (they continue from their last saved step). Free models are used only after the
 visitor's consent and below the day's free-call cap; the paid spend of both phases counts toward one run budget."""
@@ -24,7 +25,23 @@ MESSAGES = {"off": "The architect is switched off right now. Try again later.",
             "one": "You already have a design in progress: one at a time.",
             "daily": "You have used your {n} designs for today.",
             "busy": "The architect is busy. Try again in a few minutes."}
-STORE = RunStore("architect", KEEP_DAYS, holding=("queued", "running", "waiting"), interrupted="interrupted", id_bytes=16,
+FINISHED = ("passed", "not_ready")
+KEPT = f"(showcase=1 OR (status IN {FINISHED} AND COALESCE(json_extract(input, '$.listed'), 0)=1))"
+
+
+class DesignStore(RunStore):
+    """A finished design in the Design history is never deleted. After 7 days every other run goes, and so does the text the
+    visitor wrote for a kept one."""
+
+    def expire(self, conn, now: float) -> None:
+        cutoff = now - self.keep_days * 86400
+        conn.execute(f"DELETE FROM architect_events WHERE run_id IN (SELECT id FROM architect_runs WHERE created_at<? AND NOT {KEPT})", (cutoff,))
+        conn.execute(f"DELETE FROM architect_runs WHERE created_at<? AND NOT {KEPT}", (cutoff,))
+        conn.execute("UPDATE architect_runs SET input=json_remove(input, '$.description') WHERE created_at<? AND showcase=0 "
+                     "AND json_type(input, '$.description') IS NOT NULL", (cutoff,))
+
+
+STORE = DesignStore("architect", KEEP_DAYS, holding=("queued", "running", "waiting"), interrupted="interrupted", id_bytes=16,
                  messages=MESSAGES)
 DEFAULTS = dict(strong_effort="low", daily_usd=0.25, run_usd=0.20, run_tokens=1_500_000, run_tool_calls=1, run_seconds=900, per_ip_day=3,
                 concurrent=2, queue=3, free_calls_day=900)
@@ -148,3 +165,20 @@ def recover(conn, cfg: AgentConfig, now: float) -> list[str]:
         STORE.resume(conn, run_id, now)
     housekeep(conn, now)
     return ids
+
+
+def in_history(run: dict) -> bool:
+    return run["status"] in FINISHED and bool(run["showcase"] or run["input"].get("listed"))
+
+
+def history(conn, limit: int, offset: int = 0) -> list[dict]:
+    """The finished designs everyone can read, newest first."""
+    rows = conn.execute(f"SELECT id FROM architect_runs WHERE {KEPT} AND status IN {FINISHED} AND json_type(result, '$.blueprint')='object' "
+                        "ORDER BY created_at DESC LIMIT ? OFFSET ?", (limit, offset))
+    return [STORE.get_run(conn, r["id"]) for r in rows.fetchall()]
+
+
+def set_listed(conn, run_id: str, listed: bool) -> None:
+    """The owner puts a finished design in the history, or takes it out (then it goes with the 7-day clean-up)."""
+    conn.execute(f"UPDATE architect_runs SET input=json_set(input, '$.listed', json(?)), showcase=showcase AND ? WHERE id=? AND status IN {FINISHED}",
+                 ("true" if listed else "false", int(listed), run_id))

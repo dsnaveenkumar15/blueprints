@@ -91,6 +91,7 @@
     <label for="arch-instruction"><b>Change this design</b></label>
     <input type="text" id="arch-instruction" maxlength="300" required placeholder="for example: budget $300 a month, or never act without approval">
     <button type="submit">Make a new version</button>
+    {% if public %}<p class="muted">The new version is also kept in <a href="/architect/history">Design history</a>, where everyone can read it.</p>{% endif %}
     <p id="arch-error" class="notice" role="alert" hidden></p>
   </form>{% endif %}
   </article>
@@ -101,5 +102,5 @@
   <p class="muted">Your text is still in the box. The instant answer uses fixed rules and always works.</p>
 {% endif %}
 </div>
-<script src="/static/blueprints-architect.js?v=3"></script>{% if run.status in ("passed", "not_ready") %}<script src="/static/blueprints-design.js?v=1"></script>{% endif %}
+<script src="/static/blueprints-architect.js?v=4"></script>{% if run.status in ("passed", "not_ready") %}<script src="/static/blueprints-design.js?v=1"></script>{% endif %}
 {% endblock %}

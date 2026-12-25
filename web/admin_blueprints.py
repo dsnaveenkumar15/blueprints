@@ -2,6 +2,7 @@
 import json
 import re
 import time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
@@ -26,13 +27,21 @@ def section(conn, now: float) -> dict:
     cfg = architect_runs.STORE.effective_config(conn, architect_runs.load_config())     # with the limits set in the console
     return {"held": held, "architect_spend": architect_runs.STORE.day_spend(conn, now), "architect_cap": cfg.daily_usd,
             "architect_configured": cfg.enabled, "architect_switch": architect_runs.STORE.is_enabled(conn),
-            "architect_runs": architect_runs.STORE.recent(conn, 20)}
+            "architect_runs": architect_runs.STORE.recent(conn, 100), "architect_public": {r["id"] for r in architect_runs.history(conn, 1000)}}
 
 
 @router.post("/architect/toggle")
 def toggle_architect(conn=Depends(get_db)):
     architect_runs.STORE.ensure_schema(conn)
     architect_runs.STORE.set_enabled(conn, not architect_runs.STORE.is_enabled(conn))
+    return RedirectResponse("/admin", status_code=303)
+
+
+@router.post("/architect/{run_id}/{action}")
+def list_design(run_id: str, action: Literal["show", "hide"], conn=Depends(get_db)):
+    """Puts a finished design in the public Design history, or takes it out."""
+    architect_runs.STORE.ensure_schema(conn)
+    architect_runs.set_listed(conn, run_id, action == "show")
     return RedirectResponse("/admin", status_code=303)
 
 

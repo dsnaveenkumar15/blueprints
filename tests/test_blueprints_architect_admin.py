@@ -45,6 +45,50 @@ def test_the_brief_carries_the_profile_and_none_of_the_visitors_words(c):
     assert "SECRET" not in text and c.get(f"/admin/architect/{rid}/brief").status_code == 401
 
 
+ORIGIN = {"origin": "http://blueprints.localhost"}
+
+
+def done(c, listed=False, age_days=0.0, status="passed"):
+    rid = runs.STORE.create_run(c.conn, {"description": "SECRET", "listed": listed}, "new", "x", time.time() - age_days * 86400)
+    runs.STORE.finish(c.conn, rid, status, finished(), None, time.time())
+    return rid
+
+
+def test_the_history_lists_finished_designs_and_never_a_private_or_unfinished_one(c):
+    assert "No finished designs yet" in c.get("/architect/history").text
+    mine, open_points, private = done(c, listed=True), done(c, listed=True, status="not_ready"), done(c)
+    running = runs.STORE.create_run(c.conn, {"listed": True}, "new", "y", time.time())
+    r = c.get("/architect/history")
+    assert mine in r.text and open_points in r.text and finished()["blueprint"]["title"] in r.text and r.headers["x-robots-tag"] == "noindex"
+    assert private not in r.text and running not in r.text and "SECRET" not in r.text
+    assert 'href="/architect/history">Design history</a>' in c.get("/architect").text and "/architect/history" in c.get("/").text
+
+
+def test_a_listed_design_is_kept_for_good_without_the_visitors_text_and_a_private_one_goes(c):
+    kept, private, fresh = done(c, listed=True, age_days=400), done(c, age_days=8), done(c, listed=True)
+    runs.housekeep(c.conn, time.time())
+    assert runs.STORE.get_run(c.conn, private) is None
+    assert "description" not in runs.STORE.get_run(c.conn, kept)["input"] and runs.STORE.get_run(c.conn, fresh)["input"]["description"] == "SECRET"
+    assert c.get(f"/architect/r/{kept}").status_code == 200 and kept in c.get("/architect/history").text
+
+
+def test_the_history_has_pages(c, monkeypatch):
+    from web import blueprints_architect
+    monkeypatch.setattr(blueprints_architect, "HISTORY_PAGE", 2)
+    old, *_ = done(c, listed=True, age_days=3), done(c, listed=True, age_days=2), done(c, listed=True, age_days=1)
+    first, second = c.get("/architect/history").text, c.get("/architect/history?page=2").text
+    assert old not in first and "Older designs" in first and old in second and "Newer designs" in second and "Older designs" not in second
+
+
+def test_the_owner_can_hide_a_design_and_show_it_again(c):
+    rid = done(c, listed=True)
+    assert c.post(f"/admin/architect/{rid}/hide", headers=ORIGIN).status_code == 401
+    assert c.post(f"/admin/architect/{rid}/hide", auth=AUTH, headers=ORIGIN, follow_redirects=False).status_code == 303
+    assert rid not in c.get("/architect/history").text and "Show to everyone" in c.get("/admin", auth=AUTH).text
+    c.post(f"/admin/architect/{rid}/show", auth=AUTH, headers=ORIGIN)
+    assert rid in c.get("/architect/history").text
+
+
 def test_a_cross_site_switch_post_is_refused(c):
     assert c.post("/admin/architect/toggle", auth=AUTH, headers={"origin": "https://evil.example"}).status_code == 403
     assert runs.STORE.is_enabled(c.conn)

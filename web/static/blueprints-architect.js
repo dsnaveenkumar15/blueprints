@@ -29,7 +29,8 @@
       var button = form.querySelector("button[type=submit]");
       button.disabled = true;
       post("/api/architect/runs", { description: text.value, consent: document.getElementById("arch-consent").checked,
-                                     approval: document.getElementById("arch-approval").checked })
+                                     approval: document.getElementById("arch-approval").checked,
+                                     listed: !document.getElementById("arch-private").checked })
         .then(function (d) { location.href = "/architect/r/" + d.id; })
         .catch(function (err) { button.disabled = false; fail(err); });
     });

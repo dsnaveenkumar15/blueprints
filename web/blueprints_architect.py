@@ -1,18 +1,18 @@
 # web/blueprints_architect.py
 """The architect pages and API (spec §4.3, §7). Runs execute on background threads (core.agent.runs.Runner); the
 browser follows a run over a same-origin event stream; a waiting run shows its questions, or its draft to approve; run pages are private
-(noindex, no referrer) and everything is deleted after 7 days."""
+(noindex, no referrer) and deleted after 7 days, unless the visitor lets the finished design go to the Design history."""
 import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from blueprints import design_page, living, samples
 from blueprints.architect import clarify, render
-from blueprints.architect.runs import STORE, LimitError, housekeep
+from blueprints.architect.runs import FINISHED, STORE, LimitError, history, housekeep, in_history
 from blueprints.patterns import load_patterns
 from core.agent.stream import follow, response as stream_response
 from core.db import connect
@@ -22,7 +22,7 @@ from web.security import client_ip, same_origin
 router = APIRouter(dependencies=[Depends(blueprints_only)])
 RUN_ID = re.compile(r"[0-9a-f]{32}")
 STREAM_SECONDS = 180
-FINISHED = ("passed", "not_ready")
+HISTORY_PAGE = 24
 PRIVATE = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"}
 STEPS = [("clarify", "Clarify"), ("musthaves", "Must-haves"), ("decide", "Decide"), ("ground", "Ground"), ("candidates", "Draft the design"),
          ("capacity", "Capacity"), ("record", "Decision record"), ("check", "Check"), ("fix", "Fix"),
@@ -30,13 +30,14 @@ STEPS = [("clarify", "Clarify"), ("musthaves", "Must-haves"), ("decide", "Decide
 APPROVE_STEP = ("approve", "Your approval")          # shown only when the visitor asked to see the draft
 HOW = [("Describe it", "A few sentences. The agent asks only questions that change the design."),
        ("It designs", "It drafts the system, checks cost and load, and writes the decisions down. You can leave and come back to its link."),
-       ("It is checked", "Fixed rules and a second AI review test it. You always get a design; open points are listed. The site owner can read runs, and everything is deleted after 7 days.")]
+       ("It is checked", "Fixed rules and a second AI review test it. You always get a design; open points are listed. The design goes to Design history, or stays private if you ask for that.")]
 
 
 class StartRun(BaseModel):
     description: str = Field(min_length=1, max_length=2000)
     consent: bool
     approval: bool = False                         # show the draft and wait before the final review
+    listed: bool = False                           # the page told the visitor that the finished design is public and kept
 
 
 class Answers(BaseModel):
@@ -96,6 +97,24 @@ def architect_page(request: Request, conn=Depends(_db)):
                 free_model=bool(cfg.public_models), finished=STORE.showcases(conn, "passed")[:1])
 
 
+def card(run: dict) -> dict | None:
+    body = run["result"]["blueprint"]
+    page = draw(design_page.page, body, record=run["result"].get("record"))
+    return page and {"id": run["id"], "title": page["title"], "summary": page["summary"], "topology": body["topology"], "chips": page["chips"],
+                     "cost": page["four"][0]["value"], "badge": render.badge(run["result"]), "passed": run["status"] == "passed",
+                     "date": time.strftime("%d %b %Y", time.gmtime(run["created_at"])).lstrip("0")}
+
+
+@router.get("/architect/history", response_class=HTMLResponse)
+def history_page(request: Request, page: int = Query(1, ge=1, le=10_000), conn=Depends(_db)):
+    from web.app import render as show
+    found = history(conn, HISTORY_PAGE + 1, (page - 1) * HISTORY_PAGE)
+    response = show(request, "blueprints_history.html", designs=[c for c in map(card, found[:HISTORY_PAGE]) if c], page=page,
+                    older=len(found) > HISTORY_PAGE)
+    response.headers.update(PRIVATE)
+    return response
+
+
 @router.post("/api/architect/runs")
 def start_run(request: Request, body: StartRun, conn=Depends(_db)):
     _guard(request)
@@ -109,7 +128,7 @@ def start_run(request: Request, body: StartRun, conn=Depends(_db)):
     try:
         rid = STORE.create_checked(conn, request.app.state.architect_config,
                                    {"phase": "clarify", "description": text, "consent": True, "consent_at": now,
-                                    "approval": body.approval},
+                                    "approval": body.approval, "listed": body.listed},
                                    "new", _ip_hash(request, conn), now)
     except LimitError as exc:
         raise HTTPException(exc.status, str(exc))
@@ -170,7 +189,7 @@ def refine(run_id: str, request: Request, body: Refine, conn=Depends(_db)):
     housekeep(conn, now)
     inp = {"phase": "design", "consent": run["input"].get("consent") is True, "title": r["brief"]["title"],
            "use_case": r["brief"]["use_case"], "profile": r["brief"]["profile"], "assumptions": r.get("assumptions") or [],
-           "previous": r["blueprint"], "instruction": body.instruction.strip(), "parent": run_id}
+           "previous": r["blueprint"], "instruction": body.instruction.strip(), "parent": run_id, "listed": in_history(run)}
     if run["input"].get("description"):
         inp["description"] = run["input"]["description"]
     try:
@@ -226,7 +245,7 @@ def run_page(run_id: str, request: Request, conn=Depends(_db)):
     done, body = run["status"] in FINISHED, res.get("blueprint")
     response = page(request, "blueprints_architect_run.html", run=run, steps=steps, events=log, message=message,
                     resumed=any(e["type"] == "resumed" for e in log),
-                    run_cap=STORE.effective_config(conn, request.app.state.architect_config).run_usd,
+                    public=in_history(run), run_cap=STORE.effective_config(conn, request.app.state.architect_config).run_usd,
                     view=render.view(res) if done else None, badge=render.badge(res) if done else "",
                     points=render.open_points(res) if done and run["status"] != "passed" else [],
                     design_page=draw(design_page.page, body, record=res.get("record")) if done and body else None,

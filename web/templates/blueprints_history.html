@@ -1,0 +1,24 @@
+{% extends "blueprints_base.html" %}
+{% from "blueprints_topology.html" import topology %}
+{% block title %}Design history · {{ meta.name }}{% endblock %}
+{% block content %}
+<div class="dma">
+<h1>Design history</h1>
+<p>Every finished design from the AI agent, newest first. Open one to read the diagram, the costs, the decisions and the review.</p>
+<p class="go"><a class="btn" href="/architect">Get a new design</a></p>
+{% if designs %}
+<div class="gallery">{% for d in designs %}
+  <article class="bp-card">
+    <a class="bp-thumb canvas" href="/architect/r/{{ d.id }}" tabindex="-1" aria-hidden="true">{{ topology(d.topology, d.topology) }}</a>
+    <div class="bp-body">
+      <h3><a href="/architect/r/{{ d.id }}">{{ d.title }}</a></h3>
+      <p class="muted">{{ d.date }}</p>
+      <p>{{ d.summary }}</p>
+      <p class="bp-chips"><span class="chip">{{ d.cost }} a month</span><span class="chip {{ "chip-ok" if d.passed else "chip-warn" }}">{{ d.badge }}</span>{% for c in d.chips %}<span class="chip chip-quiet">{{ c }}</span>{% endfor %}</p>
+    </div>
+  </article>{% endfor %}
+</div>
+{% else %}<p class="notice">{{ "No older designs." if page > 1 else "No finished designs yet. Yours can be the first." }}</p>{% endif %}
+{% if page > 1 or older %}<p class="go">{% if page > 1 %}<a class="btn btn-quiet" href="/architect/history?page={{ page - 1 }}">Newer designs</a>{% endif %}{% if older %}<a class="btn btn-quiet" href="/architect/history?page={{ page + 1 }}">Older designs</a>{% endif %}</p>{% endif %}
+</div>
+{% endblock %}
