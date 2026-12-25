@@ -12,6 +12,7 @@ import time
 from blueprints.architect import candidates, checkpoints, clarify
 from blueprints.architect.graph import GRAPH_VERSION, STEP_ERRORS, Context, run_design
 from blueprints.architect.llm import StepFailed
+from core.agent import recorder
 from core.agent.config import AgentConfig, load_agent_config
 from core.agent.gateway import Budget, BudgetExceeded, Gateway
 from core.agent.runs import LimitError, RunStore  # noqa: F401
@@ -99,7 +100,8 @@ def design(ctx: Context, inp: dict, saver=None, thread: str = "") -> dict:
     profile = inp["profile"]
     if inp.get("instruction"):
         try:
-            profile = clarify.reprofile(ctx.gateway, profile, inp["instruction"])
+            with recorder.step("reprofile"):
+                profile = clarify.reprofile(ctx.gateway, profile, inp["instruction"])
         except STEP_ERRORS:
             ctx.emit("info", {"text": "Kept the requirements as they were: the instruction could not be applied to them"})
     return run_design(ctx, {"brief": candidates.brief(inp["title"], inp["use_case"], profile),
@@ -125,7 +127,8 @@ def make_work(get_config, get_factory, get_sources):
                 if inp.get("phase") == "clarify":
                     emit("node", {"name": "clarify", "status": "start"})
                     try:
-                        c = clarify.clarify(gw, inp["description"])
+                        with recorder.step("clarify"):
+                            c = clarify.clarify(gw, inp["description"])
                     except STEP_ERRORS:                      # a visitor who answers four questions still gets a design
                         c = clarify.unread()
                         emit("info", {"text": "The model could not read the description, so the agent asks its questions"})

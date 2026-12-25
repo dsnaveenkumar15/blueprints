@@ -15,7 +15,7 @@ from typing import Callable, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from blueprints.architect import alternatives, budget, candidates, consistency, coverage, fallback, fix, record, review
+from blueprints.architect import alternatives, budget, candidates, consistency, coverage, fallback, fix, owner, record, review
 from blueprints.architect.capacity import capacity
 from blueprints.architect.ground import ground
 from blueprints.architect.llm import StepFailed
@@ -172,6 +172,7 @@ def build_graph(ctx: Context, checkpointer=None):
         g = ground(state["brief"]["profile"], state["decision"], ctx.index_rows, ctx.entry_for, ctx.patterns,
                    ctx.lint_context, ctx.pricing)
         ctx.emit("info", {"text": f"Grounded in {len(g['references'])} published design(s) and {len(g['patterns'])} pattern(s)"})
+        owner.record_ground(state["brief"]["profile"], ctx.index_rows, ctx.patterns, g)
         return {"grounding": g}
 
     def candidates_node(state):
