@@ -263,11 +263,13 @@
 .go { max-width: none; } .go .muted { font-size: 14px; }
 /* Design history: wide cards, each with its own architecture */
 .gallery-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
+.gallery-wide .bp-card { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: 0; }
 .gallery-wide .bp-thumb { height: auto; padding: 16px 18px; }
-.gallery-wide .bp-body { padding: 18px 20px 20px; gap: 8px; }
+.gallery-wide .bp-body { padding: 18px 20px 20px; gap: 8px; grid-template-rows: auto auto auto 1fr; }
 .gallery-wide .bp-body h3 { font-size: 18px; }
-.gallery-wide .bp-chips { align-items: center; margin-top: auto !important; padding-top: 6px; }
-.arch-small { display: block; width: 100%; height: 178px; }
+.gallery-wide .bp-chips { align-items: center; align-self: end; padding-top: 6px; }
+/* No fixed height: the drawing would shrink and show the parts left of its crop. */
+.arch-small { display: block; width: 100%; height: auto; min-height: 178px; }
 .bp-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .bp-date { flex: none; font-size: 13px; color: var(--muted); }
-@media (max-width: 560px) { .arch-small { height: 128px; } }
+@media (max-width: 560px) { .arch-small { min-height: 0; } }
