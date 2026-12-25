@@ -26,6 +26,7 @@ detail.
 | 2026-11-12 | Engineering explainer deck (`docs/blueprints/explainer.html`): 18 slides in Blueprints' own look, with a 3D design canvas of a real Architect design, the system, a decision matrix of five real profiles against the six topologies, the Architect graph and the trust boundaries (the visitor's own key never reaches the server); the cost model, review and red team worked from that design. Every number checked against the code, the published library and the launch-gate record. The architecture diagram now shows web reading Trust and Radar data for lint context |
 | 2026-12-16 | Explainer deck: a "Try it" slide (slide 3) with the three finder scenarios and the Design mine example; deck is now 22 slides. |
 | 2026-12-24 | Built and deployed: Architect checkpoints (a design cut off by a restart continues from its last finished step, at most twice), an optional approval step before the final review (approve, up to two changes, or stop), ready samples in the Finder, Architect and Compare pages, and a link to a finished example when the owner has marked one |
+| 2026-12-25 | Menu in plain words, same look: Ready designs, Design my agent (joins "Find a design" and "Design mine", with two links on top to switch), Compare, Building blocks (was Patterns). Addresses unchanged. |
 
 ## Open items
 

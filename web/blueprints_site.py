@@ -148,7 +148,7 @@ def compare_rows(a: dict, b: dict) -> list[dict]:
         return [("Use case", str(e.get("use_case", ""))), ("Topology", str(e.get("topology", ""))), ("Risk", str(e.get("risk", ""))),
                 ("Data", str(profile.get("data_sensitivity", ""))), ("Autonomy", str(profile.get("autonomy", ""))),
                 ("Latency need", str(profile.get("latency", ""))), ("Requests per day", str(profile.get("volume_per_day", ""))),
-                ("Patterns", ", ".join(map(str, e.get("patterns") or []))),
+                ("Building blocks", ", ".join(map(str, e.get("patterns") or []))),
                 ("Components", _count(body, "components")), ("Guardrails", _count(body, "guardrails")),
                 ("Failure modes", _count(body, "failure_modes")), ("Threats mapped", _count(body, "threats")),
                 ("Tools not graded A or B", str(sum(1 for t in tools if isinstance(t, dict) and not t.get("recommended")))),

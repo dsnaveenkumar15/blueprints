@@ -1,7 +1,8 @@
 {% extends "blueprints_base.html" %}
-{% block title %}Find a design · {{ meta.name }}{% endblock %}
+{% block title %}Find a ready design · {{ meta.name }}{% endblock %}
 {% block content %}
-<h1>Find a design</h1>
+<h1>Find a ready design</h1>
+{% include "blueprints_ways.html" %}
 <p class="muted">Describe your requirements. The topology, the mandatory controls and the nearest blueprints come from fixed rules; a small local model only helps fill the form and write notes.</p>
 <div class="samples">
   <p id="samples-label"><b>Try a sample.</b> It fills the whole form; you press the button.</p>

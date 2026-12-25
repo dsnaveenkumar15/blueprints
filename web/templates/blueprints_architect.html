@@ -1,5 +1,5 @@
 {% extends "blueprints_base.html" %}
-{% block title %}Design mine · {{ meta.name }}{% endblock %}
+{% block title %}Get a new design · {{ meta.name }}{% endblock %}
 {% block hero %}
 <section class="hero bp-hero" aria-labelledby="arch-title">
   <div class="hero-copy">
@@ -9,6 +9,7 @@
 </section>
 {% endblock %}
 {% block content %}
+{% include "blueprints_ways.html" %}
 {% if not available %}<p class="notice">The architect is not taking new designs right now. Please try again later.</p>{% endif %}
 <form id="arch-form" class="arch-form">
   <label for="arch-text"><b>What should the system do?</b></label>

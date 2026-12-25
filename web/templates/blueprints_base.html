@@ -1,2 +1,2 @@
 {% extends "base.html" %}
-{% block nav %}<nav class="subnav" aria-label="Blueprints">{% for href, label in [("/", "Library"), ("/finder", "Find a design"), ("/patterns", "Patterns"), ("/compare", "Compare"), ("/architect", "Design mine")] %}<a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endblock %}
+{% block nav %}<nav class="subnav" aria-label="Blueprints">{% for href, label in [("/", "Ready designs"), ("/finder", "Design my agent"), ("/compare", "Compare"), ("/patterns", "Building blocks")] %}<a href="{{ href }}"{% if request.url.path == href or (href == "/finder" and request.url.path.startswith("/architect")) %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endblock %}

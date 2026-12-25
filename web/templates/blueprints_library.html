@@ -18,13 +18,13 @@
       <button>Show designs</button>
     </form>
     {% endif %}
-    <p class="bp-links">Need something specific? <a href="/finder">Find a ready-made design</a> or <a href="/architect">have one designed for your case</a>.</p>
+    <p class="bp-links">Need something specific? <a href="/finder">Find a ready design</a> or <a href="/architect">get a new design for your case</a>.</p>
     <p class="byline">Designed and built by <a href="https://naveenlabs.tech">Naveenkumar Dhamodharan</a></p>
   </div>
 </section>
 {% endblock %}
 {% block content %}
-<h2 class="section-title">Blueprints</h2>
+<h2 class="section-title">Ready designs</h2>
 {% if total == 0 %}
 <p class="muted">No blueprints published yet.</p>
 {% elif rows %}
@@ -62,9 +62,9 @@
   {% for title, text in meta.steps %}<li><h3>{{ title }}</h3><p>{{ text }}</p></li>{% endfor %}
 </ol>
 <ul class="entry-cards">
-  <li><a href="/finder"><svg class="ic" aria-hidden="true"><use href="/static/themes/blueprints/icons.svg#i-finder"/></svg><b>Find a design</b><span>Answer a few questions, get the nearest ready-made designs and the controls they need.</span></a></li>
+  <li><a href="/finder"><svg class="ic" aria-hidden="true"><use href="/static/themes/blueprints/icons.svg#i-finder"/></svg><b>Find a ready design</b><span>Answer a few questions, get the nearest ready-made designs and the controls they need.</span></a></li>
   <li><a href="/compare"><svg class="ic" aria-hidden="true"><use href="/static/themes/blueprints/icons.svg#i-compare"/></svg><b>Compare</b><span>Two designs side by side: controls, failure modes, cost.</span></a></li>
-  <li><a href="/patterns"><svg class="ic" aria-hidden="true"><use href="/static/themes/blueprints/icons.svg#i-patterns"/></svg><b>Patterns</b><span>Reusable building blocks and when to use them.</span></a></li>
-  <li><a href="/architect"><svg class="ic" aria-hidden="true"><use href="/static/themes/blueprints/icons.svg#i-custom"/></svg><b>Design mine</b><span>Describe your system in words; an agent designs it, prices it and checks it.</span></a></li>
+  <li><a href="/patterns"><svg class="ic" aria-hidden="true"><use href="/static/themes/blueprints/icons.svg#i-patterns"/></svg><b>Building blocks</b><span>Common ways to build an AI agent and when to use each one.</span></a></li>
+  <li><a href="/architect"><svg class="ic" aria-hidden="true"><use href="/static/themes/blueprints/icons.svg#i-custom"/></svg><b>Get a new design</b><span>Describe your system in words; an agent designs it, prices it and checks it.</span></a></li>
 </ul>
 {% endblock %}

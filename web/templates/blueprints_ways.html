@@ -1,0 +1,1 @@
+<p class="sample-row" role="group" aria-label="Two ways to get a design">{% for href, label in [("/finder", "Find a ready design"), ("/architect", "Get a new design from an AI agent")] %}<a class="chip" href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</p>

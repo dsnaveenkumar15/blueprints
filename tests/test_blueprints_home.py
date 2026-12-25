@@ -1,4 +1,6 @@
 # tests/test_blueprints_home.py
+import re
+
 from fastapi.testclient import TestClient
 
 from tests.test_blueprints_site import build_release, settings  # noqa: F401
@@ -25,8 +27,19 @@ def test_the_menu_names_the_two_ways_in_by_what_they_do(settings):
     html = home(settings)
     nav = html[html.index('aria-label="Blueprints"'):]
     nav = nav[:nav.index("</nav>")]
-    assert ">Find a design</a>" in nav and ">Design mine</a>" in nav
+    assert re.findall(r">([^<>]+)</a>", nav) == ["Ready designs", "Design my agent", "Compare", "Building blocks"]
     assert ">Finder<" not in nav and ">Architect<" not in nav and ">Custom<" not in nav
+
+
+def test_both_ways_to_get_a_design_share_one_menu_entry_and_link_to_each_other(settings):
+    c = TestClient(create_app(settings), base_url="http://blueprints.localhost")
+    for path in ("/finder", "/architect"):
+        html = c.get(path).text
+        nav = html[html.index('aria-label="Blueprints"'):html.index("</nav>")]
+        assert re.findall(r'aria-current="page">([^<]+)<', nav) == ["Design my agent"], path
+        row = html[html.index('aria-label="Two ways to get a design"'):]
+        row = row[:row.index("</p>")]
+        assert 'href="/finder"' in row and 'href="/architect"' in row and f'href="{path}" aria-current="page"' in row
 
 
 def test_the_old_custom_page_sends_visitors_to_the_architect_and_its_api_is_gone(settings):

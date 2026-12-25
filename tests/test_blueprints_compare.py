@@ -67,4 +67,4 @@ def test_compare_survives_non_list_tools_and_patterns():
     odd = normalise_entry({**{k: v for k, v in a.items()}, "patterns": 7, "living": {"tools": 5, "frameworks": None}})
     for pair in ((a, odd), (odd, odd)):
         rows = {r["label"]: r for r in compare_rows(*pair)}
-        assert rows["Patterns"]["b"] == "" and rows["Tools not graded A or B"]["b"] == "0"
+        assert rows["Building blocks"]["b"] == "" and rows["Tools not graded A or B"]["b"] == "0"

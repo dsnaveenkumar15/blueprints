@@ -14,15 +14,17 @@ models only read, draft and review.
 
 | Entry | Address | Use it to |
 |---|---|---|
-| Library | `/` | Browse the published designs and filter them |
-| Find a design | `/finder` | Answer a few questions and get the nearest designs and the controls you need (fixed rules) |
-| Patterns | `/patterns` | Read the building blocks and when to use each |
+| Ready designs | `/` | Browse the published designs and filter them |
+| Design my agent | `/finder` | **Find a ready design**: answer a few questions and get the nearest designs and the controls you need (fixed rules) |
+| | `/architect` | **Get a new design**: describe your system in words and have an agent design, price and check it |
 | Compare | `/compare` | Put two designs side by side |
-| Design mine | `/architect` | Describe your system in words and have an agent design, price and check it |
+| Building blocks | `/patterns` | Read the common ways to build an agent and when to use each |
+
+Two links on top of both "Design my agent" pages switch between them.
 
 `/custom` (retired) redirects to `/architect`.
 
-## Library (`/`)
+## Ready designs (`/`)
 
 - **Filters:** *Use case* (customer support, developer documentation, financial services, software engineering),
   *Risk* (low, medium, high), *Topology* (orchestrator-workers, router, workflow). Button **Show designs**.
@@ -49,7 +51,7 @@ Read it top to bottom: it is the whole answer for one design.
 
 Token counts per step are estimates approved by the owner, not measurements; latency uses assumed speeds.
 
-## Find a design (`/finder`)
+## Design my agent: find a ready design (`/finder`)
 
 - **Fields:** Latency (interactive, near real time, batch); Requests per day; Risk (low, medium, high); Data (public,
   internal, pii, regulated); Autonomy (suggest, act with approval, act autonomously); Budget (USD a month); Kinds of
@@ -61,7 +63,7 @@ Token counts per step are estimates approved by the owner, not measurements; lat
   Short notes from a small local model may be added; the decision itself is fixed rules, never a model.
 - **Limits:** 20 finds a minute and 10 pre-fills a minute per visitor.
 
-## Patterns (`/patterns`)
+## Building blocks (`/patterns`)
 
 Each pattern (prompt chaining, routing, parallelization, orchestrator and workers, evaluator and optimizer, ...) has:
 **when to use**, **when not to**, **failure modes** and a **cost profile** (for example 3.0x calls and 2.0x latency for
@@ -71,7 +73,7 @@ orchestrator and workers). Use it to explain why a topology was chosen.
 
 Pick a **First** and a **Second** design and press **Compare**: controls, failure modes and cost side by side.
 
-## Design mine (`/architect`)
+## Design my agent: get a new design (`/architect`)
 
 - **Input:** "What should the system do?" up to 2,000 characters, or one of the **Try** examples (Support agent with
   refunds, Contract review, Research digest). Button **Design it**. The page says plainly not to include confidential
@@ -109,15 +111,15 @@ stop; the draft waits 30 minutes), designs that continue after a server restart,
 - "How is cost computed?" By code from a dated price table and per-step token estimates, not by a model. Estimates are
   labelled as estimates.
 - "What if the model fails?" The run ends as *not ready* and says why; it does not publish a guess.
-- "What is Find a design versus Design mine?" Find is fixed rules over a library (instant, no agent). Design mine is an
+- "What is Find a ready design versus Get a new design?" Find is fixed rules over a library (instant, no agent). Get a new design is an
   agent that produces a new design and checks it (minutes, capped cost).
 
 ## Do not claim
 
 - That the cost figures are measurements: tokens per step are estimates and prices carry a date.
-- That Design mine is private: the owner can read runs for 7 days.
-- That Design mine is always available: it can be switched off or run into the daily spend cap.
+- That Get a new design is private: the owner can read runs for 7 days.
+- That Get a new design is always available: it can be switched off or run into the daily spend cap.
 
 ## Try it
 
-Example finder inputs and a Design mine example are in `test-data/` next to this file (start with `test-data/README.md`).
+Example finder inputs and a new-design example are in `test-data/` next to this file (start with `test-data/README.md`).
