@@ -21,6 +21,12 @@
 {% for m in d.marks %}<g class="k"><circle cx="{{ m.x }}" cy="{{ m.y }}" r="10"/><text x="{{ m.x }}" y="{{ m.y + 4 }}">{{ m.n }}</text></g>{% endfor %}
 </svg></div><figcaption>Violet border: an AI model. Yellow: a person decides. The grey row serves every part.</figcaption></figure>{% endmacro %}
 
+{# The AI part of a design for a card: from the first model on, without the row that serves every part. #}
+{% macro arch_small(d) %}<svg class="arch-small" viewBox="404 0 {{ d.w - 404 }} {{ d.bottom - 6 }}">
+{% for l in d.lines %}<path class="e" d="{{ l.path }}"/><path class="tip" d="{{ l.tip }}"/>{% endfor %}
+{% for b in d.boxes %}<g class="n {{ b.kind }}"><rect x="{{ b.x }}" y="{{ b.y }}" width="172" height="54" rx="11"/><text x="{{ b.x + 86 }}" y="{{ b.y + 24 }}">{{ b.name }}</text><text x="{{ b.x + 86 }}" y="{{ b.y + 41 }}">{{ b.note }}</text></g>{% endfor %}
+</svg>{% endmacro %}
+
 {% macro facts(items, four=False) %}<dl class="facts{{ " four" if four }}">{% for f in items %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}{% if f.status %} <span class="st {{ f.status.state }}">{{ f.status.label }}</span>{% endif %}<small class="muted">{{ f.note }}</small></dd></div>{% endfor %}</dl>{% endmacro %}
 
 {# The whole design: diagram, steps, four facts, topics. `more` puts extra html into the topic with that key. #}

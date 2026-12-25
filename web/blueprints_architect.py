@@ -100,7 +100,12 @@ def architect_page(request: Request, conn=Depends(_db)):
 def card(run: dict) -> dict | None:
     body = run["result"]["blueprint"]
     page = draw(design_page.page, body, record=run["result"].get("record"))
-    return page and {"id": run["id"], "title": page["title"], "summary": page["summary"], "topology": body["topology"], "chips": page["chips"],
+    kinds = [c["kind"] for c in body["components"]]
+    models, sources, people = kinds.count("model"), len(kinds) - kinds.count("model") - kinds.count("human_gate"), kinds.count("human_gate")
+    made_of = [f"{models} AI model{'s' * (models != 1)}", f"{sources} source{'s' * (sources != 1)} or tool{'s' * (sources != 1)}",
+               "a person decides" if people else "no approval step"]
+    return page and {"id": run["id"], "title": page["title"], "summary": page["summary"], "diagram": page["diagram"], "chips": page["chips"],
+                     "made_of": ", ".join(made_of), "time": page["four"][1]["value"],
                      "cost": page["four"][0]["value"], "badge": render.badge(run["result"]), "passed": run["status"] == "passed",
                      "date": time.strftime("%d %b %Y", time.gmtime(run["created_at"])).lstrip("0")}
 

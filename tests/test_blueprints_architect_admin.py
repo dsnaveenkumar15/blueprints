@@ -64,6 +64,15 @@ def test_the_history_lists_finished_designs_and_never_a_private_or_unfinished_on
     assert 'href="/architect/history">Design history</a>' in c.get("/architect").text and "/architect/history" in c.get("/").text
 
 
+def test_a_history_card_draws_the_designs_own_parts(c):
+    done(c, listed=True)
+    page = c.get("/architect/history").text
+    body = finished()["blueprint"]
+    model = next(p for p in body["components"] if p["kind"] == "model")
+    assert 'class="arch-small"' in page and "Step 1" not in page and model["name"][:20] in page
+    assert "AI model" in page and "to answer" in page
+
+
 def test_a_listed_design_is_kept_for_good_without_the_visitors_text_and_a_private_one_goes(c):
     kept, private, fresh = done(c, listed=True, age_days=400), done(c, age_days=8), done(c, listed=True)
     runs.housekeep(c.conn, time.time())

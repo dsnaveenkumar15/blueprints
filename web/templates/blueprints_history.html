@@ -1,5 +1,5 @@
 {% extends "blueprints_base.html" %}
-{% from "blueprints_topology.html" import topology %}
+{% from "blueprints_parts.html" import arch_small %}
 {% block title %}Design history · {{ meta.name }}{% endblock %}
 {% block content %}
 <div class="dma">
@@ -7,14 +7,14 @@
 <p>Every finished design from the AI agent, newest first. Open one to read the diagram, the costs, the decisions and the review.</p>
 <p class="go"><a class="btn" href="/architect">Get a new design</a></p>
 {% if designs %}
-<div class="gallery">{% for d in designs %}
+<div class="gallery gallery-wide">{% for d in designs %}
   <article class="bp-card">
-    <a class="bp-thumb canvas" href="/architect/r/{{ d.id }}" tabindex="-1" aria-hidden="true">{{ topology(d.topology, d.topology) }}</a>
+    <a class="bp-thumb canvas" href="/architect/r/{{ d.id }}" tabindex="-1" aria-hidden="true">{{ arch_small(d.diagram) }}</a>
     <div class="bp-body">
-      <h3><a href="/architect/r/{{ d.id }}">{{ d.title }}</a></h3>
-      <p class="muted">{{ d.date }}</p>
+      <div class="bp-top"><h3><a href="/architect/r/{{ d.id }}">{{ d.title }}</a></h3><span class="bp-date">{{ d.date }}</span></div>
       <p>{{ d.summary }}</p>
-      <p class="bp-chips"><span class="chip">{{ d.cost }} a month</span><span class="chip {{ "chip-ok" if d.passed else "chip-warn" }}">{{ d.badge }}</span>{% for c in d.chips %}<span class="chip chip-quiet">{{ c }}</span>{% endfor %}</p>
+      <p class="bp-made"><b>{{ d.chips[0] }}</b>: {{ d.made_of }}.</p>
+      <p class="bp-chips"><span class="chip">{{ d.cost }} a month</span><span class="chip chip-quiet">{{ d.time }} to answer</span><span class="chip {{ "chip-ok" if d.passed else "chip-warn" }}">{{ d.badge }}</span><span class="chip chip-quiet">{{ d.chips[2] }}</span></p>
     </div>
   </article>{% endfor %}
 </div>
