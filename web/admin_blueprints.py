@@ -23,7 +23,7 @@ def section(conn, now: float) -> dict:
     held = conn.execute("SELECT id, version, reason FROM blueprints WHERE status='draft' AND reason LIKE ? ORDER BY id",
                         ("%" + blueprint_store.HELD.strip(" |") + "%",)).fetchall()
     architect_runs.STORE.ensure_schema(conn)
-    cfg = architect_runs.load_config()
+    cfg = architect_runs.STORE.effective_config(conn, architect_runs.load_config())     # with the limits set in the console
     return {"held": held, "architect_spend": architect_runs.STORE.day_spend(conn, now), "architect_cap": cfg.daily_usd,
             "architect_configured": cfg.enabled, "architect_switch": architect_runs.STORE.is_enabled(conn),
             "architect_runs": architect_runs.STORE.recent(conn, 20)}
